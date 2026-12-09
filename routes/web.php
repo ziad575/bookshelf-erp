@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\BranchController;
+use App\Http\Controllers\CatalogMetadataController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InventoryMovementExportController;
@@ -86,6 +87,27 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware(EnsureRole::class.':admin')->group(function () {
+        Route::get('/books/metadata', [CatalogMetadataController::class, 'index'])
+            ->name('books.metadata');
+
+        Route::post('/books/metadata/genres', [CatalogMetadataController::class, 'storeGenre'])
+            ->name('books.metadata.genres.store');
+
+        Route::put('/books/metadata/genres/{genre}', [CatalogMetadataController::class, 'updateGenre'])
+            ->name('books.metadata.genres.update');
+
+        Route::post('/books/metadata/authors', [CatalogMetadataController::class, 'storeAuthor'])
+            ->name('books.metadata.authors.store');
+
+        Route::put('/books/metadata/authors/{author}', [CatalogMetadataController::class, 'updateAuthor'])
+            ->name('books.metadata.authors.update');
+
+        Route::post('/books/metadata/publishers', [CatalogMetadataController::class, 'storePublisher'])
+            ->name('books.metadata.publishers.store');
+
+        Route::put('/books/metadata/publishers/{publisher}', [CatalogMetadataController::class, 'updatePublisher'])
+            ->name('books.metadata.publishers.update');
+
         Route::get('/branches', [BranchController::class, 'index'])
             ->name('branches.index');
 

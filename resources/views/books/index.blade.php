@@ -126,7 +126,10 @@
 
             <div class="header-actions">
                 <span class="count">عدد النتائج: {{ $books->total() }}</span>
-                <a class="button" href="{{ route('books.create') }}">إضافة كتاب</a>
+                @if (auth()->user()->role === 'admin')
+                    <a class="button secondary" href="{{ route('books.metadata') }}">إدارة بيانات الفهرس</a>
+                    <a class="button" href="{{ route('books.create') }}">إضافة كتاب</a>
+                @endif
             </div>
         </header>
 
@@ -192,7 +195,9 @@
                                 <th>الناشر</th>
                                 <th>سعر البيع</th>
                                 <th>الحالة</th>
-                                <th>الإجراءات</th>
+                                @if (auth()->user()->role === 'admin')
+                                    <th>الإجراءات</th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody>
@@ -209,25 +214,27 @@
                                         {{ number_format($book->selling_price_fils / 1000, 3) }} د.أ
                                     </td>
                                     <td>{{ $book->is_active ? 'نشط' : 'متوقف' }}</td>
-                                    <td>
-                                        <div class="actions">
-                                            <a class="button secondary" href="{{ route('books.edit', $book) }}">
-                                                تعديل
-                                            </a>
+                                    @if (auth()->user()->role === 'admin')
+                                        <td>
+                                            <div class="actions">
+                                                <a class="button secondary" href="{{ route('books.edit', $book) }}">
+                                                    تعديل
+                                                </a>
 
-                                            <form
-                                                method="POST"
-                                                action="{{ route('books.status', $book) }}"
-                                                onsubmit="return confirm('هل تريد تغيير حالة هذا الكتاب؟')"
-                                            >
-                                                @csrf
-                                                @method('PATCH')
-                                                <button class="button warning" type="submit">
-                                                    {{ $book->is_active ? 'إيقاف' : 'تفعيل' }}
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('books.status', $book) }}"
+                                                    onsubmit="return confirm('هل تريد تغيير حالة هذا الكتاب؟')"
+                                                >
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button class="button warning" type="submit">
+                                                        {{ $book->is_active ? 'إيقاف' : 'تفعيل' }}
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </td>
+                                    @endif
                                 </tr>
                             @endforeach
                         </tbody>
