@@ -93,6 +93,8 @@
         }
         td { font-size: 14px; }
         .book-title { font-weight: 700; }
+        .book-cell { display: flex; align-items: center; gap: 10px; }
+        .cover-thumb { width: 42px; height: 58px; flex: 0 0 auto; object-fit: cover; border: 1px solid #e1e6ee; border-radius: 5px; }
         .muted { margin-top: 4px; color: #778197; font-size: 12px; }
         .price { font-weight: 700; white-space: nowrap; }
         .actions { display: flex; align-items: center; gap: 7px; }
@@ -204,8 +206,15 @@
                             @foreach ($books as $book)
                                 <tr>
                                     <td>
-                                        <div class="book-title">{{ $book->title }}</div>
-                                        <div class="muted">ISBN: {{ $book->isbn ?: 'غير مسجل' }}</div>
+                                        <div class="book-cell">
+                                            @if ($book->cover_path)
+                                                <img class="cover-thumb" src="{{ route('books.cover', $book) }}" alt="غلاف {{ $book->title }}" loading="lazy">
+                                            @endif
+                                            <div>
+                                                <div class="book-title">{{ $book->title }}</div>
+                                                <div class="muted">ISBN: {{ $book->isbn ?: 'غير مسجل' }}</div>
+                                            </div>
+                                        </div>
                                     </td>
                                     <td>{{ $book->authors->pluck('name')->implode('، ') ?: 'غير محدد' }}</td>
                                     <td>{{ $book->genre?->name ?? 'غير محدد' }}</td>

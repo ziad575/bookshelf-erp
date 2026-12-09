@@ -48,6 +48,8 @@
             color: #172033;
             font: inherit;
         }
+        input[type="file"] { padding: 8px; }
+        .cover-preview { display: block; width: 110px; max-height: 150px; margin-top: 10px; object-fit: cover; border: 1px solid #e1e6ee; border-radius: 8px; }
         select[multiple] { min-height: 120px; }
         .hint { margin: 6px 0 0; color: #778197; font-size: 12px; }
         .error { margin: 6px 0 0; color: #b42318; font-size: 13px; }
@@ -94,6 +96,7 @@
             <form
                 method="POST"
                 action="{{ $editing ? route('books.update', $book) : route('books.store') }}"
+                enctype="multipart/form-data"
             >
                 @csrf
                 @if ($editing)
@@ -137,6 +140,16 @@
                             placeholder="ar أو en"
                         >
                         @error('language') <p class="error">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="field full">
+                        <label for="cover">غلاف الكتاب</label>
+                        <input id="cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp">
+                        <p class="hint">الصيغ المسموحة JPG أو PNG أو WEBP، حتى 2 ميغابايت.</p>
+                        @if ($editing && $book->cover_path)
+                            <img class="cover-preview" src="{{ route('books.cover', $book) }}" alt="غلاف {{ $book->title }} الحالي">
+                        @endif
+                        @error('cover') <p class="error">{{ $message }}</p> @enderror
                     </div>
 
                     <div class="field">

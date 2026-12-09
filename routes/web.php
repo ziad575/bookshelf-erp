@@ -52,6 +52,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/books', [BookController::class, 'index'])
             ->name('books.index');
 
+        Route::get('/books/{book}/cover', [BookController::class, 'cover'])
+            ->name('books.cover');
+
         Route::get('/books/export', [BookController::class, 'export'])
             ->name('books.export');
 

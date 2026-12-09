@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -32,6 +33,20 @@ class BookController extends Controller
             'genres' => Genre::query()->orderBy('name')->get(),
             'publishers' => Publisher::query()->orderBy('name')->get(),
         ]);
+    }
+
+    public function cover(Book $book): StreamedResponse
+    {
+        $disk = Storage::disk('public');
+
+        abort_if(! $book->cover_path || ! $disk->exists($book->cover_path), 404);
+
+        return $disk->response(
+            $book->cover_path,
+            basename($book->cover_path),
+            ['Cache-Control' => 'private, max-age=3600'],
+            'inline'
+        );
     }
 
     public function export(Request $request): StreamedResponse
@@ -130,8 +145,24 @@ class BookController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate($this->bookRules());
+        $coverPath = $request->file('cover')?->store('book-covers', 'public');
 
-        $this->saveBook($validated);
+        if ($request->hasFile('cover') && ! is_string($coverPath)) {
+            throw new \RuntimeException('تعذر حفظ صورة الغلاف.');
+        }
+
+        try {
+            $this->saveBook([
+                ...$validated,
+                'cover_path' => $coverPath,
+            ]);
+        } catch (\Throwable $exception) {
+            if ($coverPath !== null) {
+                Storage::disk('public')->delete($coverPath);
+            }
+
+            throw $exception;
+        }
 
         return redirect()
             ->route('books.index')
@@ -151,8 +182,29 @@ class BookController extends Controller
     public function update(Request $request, Book $book): RedirectResponse
     {
         $validated = $request->validate($this->bookRules($book));
+        $oldCoverPath = $book->cover_path;
+        $coverPath = $request->file('cover')?->store('book-covers', 'public');
 
-        $this->saveBook($validated, $book);
+        if ($request->hasFile('cover') && ! is_string($coverPath)) {
+            throw new \RuntimeException('تعذر حفظ صورة الغلاف.');
+        }
+
+        try {
+            $this->saveBook([
+                ...$validated,
+                'cover_path' => $coverPath ?? $oldCoverPath,
+            ], $book);
+        } catch (\Throwable $exception) {
+            if ($coverPath !== null) {
+                Storage::disk('public')->delete($coverPath);
+            }
+
+            throw $exception;
+        }
+
+        if ($coverPath !== null && $oldCoverPath !== null) {
+            Storage::disk('public')->delete($oldCoverPath);
+        }
 
         return redirect()
             ->route('books.index')
@@ -193,6 +245,7 @@ class BookController extends Controller
 
         return [
             'title' => ['required', 'string', 'max:255'],
+            'cover' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=2000,max_height=2000'],
             'isbn' => ['nullable', 'string', 'max:20', $isbnRule],
             'language' => ['nullable', 'string', 'max:10'],
             'genre_id' => ['nullable', 'integer', 'exists:genres,id'],
@@ -213,6 +266,7 @@ class BookController extends Controller
 
             $book->fill([
                 'title' => $data['title'],
+                'cover_path' => $data['cover_path'] ?? $book->cover_path,
                 'isbn' => $data['isbn'] ?? null,
                 'language' => $data['language'] ?? null,
                 'genre_id' => $data['genre_id'] ?? null,
