@@ -18,31 +18,27 @@ class BookController extends Controller
 {
     public function index(Request $request): View
     {
-        $validated = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-        ]);
+        $filters = $this->validatedFilters($request);
+        $search = trim($filters['search'] ?? '');
 
-        $search = trim($validated['search'] ?? '');
-
-        $books = $this->filteredBooks($search)
+        $books = $this->filteredBooks($filters)
             ->paginate(10)
             ->withQueryString();
 
         return view('books.index', [
             'books' => $books,
             'search' => $search,
+            'filters' => $filters,
+            'genres' => Genre::query()->orderBy('name')->get(),
+            'publishers' => Publisher::query()->orderBy('name')->get(),
         ]);
     }
 
     public function export(Request $request): StreamedResponse
     {
-        $validated = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-        ]);
+        $filters = $this->validatedFilters($request);
 
-        $search = trim($validated['search'] ?? '');
-
-        return response()->streamDownload(function () use ($search): void {
+        return response()->streamDownload(function () use ($filters): void {
             $output = fopen('php://output', 'w');
 
             if ($output === false) {
@@ -62,7 +58,7 @@ class BookController extends Controller
                     'الحالة',
                 ], ',', '"', '\\');
 
-                $this->filteredBooks($search)
+                $this->filteredBooks($filters)
                     ->orderBy('title')
                     ->chunk(300, function ($books) use ($output): void {
                         foreach ($books as $book) {
@@ -86,8 +82,22 @@ class BookController extends Controller
         ]);
     }
 
-    private function filteredBooks(string $search): Builder
+    /** @return array<string, mixed> */
+    private function validatedFilters(Request $request): array
     {
+        return $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'genre_id' => ['nullable', 'integer', 'exists:genres,id'],
+            'publisher_id' => ['nullable', 'integer', 'exists:publishers,id'],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+        ]);
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function filteredBooks(array $filters): Builder
+    {
+        $search = trim($filters['search'] ?? '');
+
         return Book::query()
             ->with(['genre', 'publisher', 'authors'])
             ->when($search !== '', function ($query) use ($search) {
@@ -99,7 +109,10 @@ class BookController extends Controller
                             $authorQuery->where('name', 'like', "%{$search}%");
                         });
                 });
-            });
+            })
+            ->when(isset($filters['genre_id']), fn (Builder $query) => $query->where('genre_id', $filters['genre_id']))
+            ->when(isset($filters['publisher_id']), fn (Builder $query) => $query->where('publisher_id', $filters['publisher_id']))
+            ->when(isset($filters['status']), fn (Builder $query) => $query->where('is_active', $filters['status'] === 'active'));
     }
 
     private function safeCsvText(string $value): string

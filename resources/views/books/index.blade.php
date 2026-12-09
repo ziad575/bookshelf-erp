@@ -40,17 +40,27 @@
             color: #176b32;
         }
         .toolbar {
-            display: flex;
+            display: grid;
+            grid-template-columns: minmax(190px, 2fr) repeat(3, minmax(130px, 1fr)) auto auto auto;
             gap: 10px;
             padding: 18px;
             border-bottom: 1px solid #e8ecf2;
         }
         .search-input {
-            flex: 1;
             min-width: 0;
+            width: 100%;
             padding: 11px 13px;
             border: 1px solid #ccd4e0;
             border-radius: 8px;
+            font: inherit;
+        }
+        .toolbar select {
+            min-width: 0;
+            padding: 10px;
+            border: 1px solid #ccd4e0;
+            border-radius: 8px;
+            background: #fff;
+            color: #172033;
             font: inherit;
         }
         .button {
@@ -101,8 +111,8 @@
             .container { margin: 24px auto; }
             .header { display: block; }
             .header-actions { justify-content: space-between; margin-top: 14px; }
-            .toolbar { flex-wrap: wrap; }
-            .search-input { flex-basis: 100%; }
+            .toolbar { grid-template-columns: 1fr 1fr; }
+            .search-input { grid-column: 1 / -1; }
         }
     </style>
 </head>
@@ -134,18 +144,39 @@
                     placeholder="ابحث بعنوان الكتاب أو رقمه أو اسم الكاتب"
                     aria-label="ابحث في الكتب"
                 >
+                <select name="genre_id" aria-label="تصفية حسب النوع">
+                    <option value="">كل الأنواع</option>
+                    @foreach ($genres as $genre)
+                        <option value="{{ $genre->id }}" @selected((string) ($filters['genre_id'] ?? '') === (string) $genre->id)>
+                            {{ $genre->name }}
+                        </option>
+                    @endforeach
+                </select>
+                <select name="publisher_id" aria-label="تصفية حسب الناشر">
+                    <option value="">كل الناشرين</option>
+                    @foreach ($publishers as $publisher)
+                        <option value="{{ $publisher->id }}" @selected((string) ($filters['publisher_id'] ?? '') === (string) $publisher->id)>
+                            {{ $publisher->name }}
+                        </option>
+                    @endforeach
+                </select>
+                <select name="status" aria-label="تصفية حسب الحالة">
+                    <option value="">كل الحالات</option>
+                    <option value="active" @selected(($filters['status'] ?? '') === 'active')>نشط</option>
+                    <option value="inactive" @selected(($filters['status'] ?? '') === 'inactive')>متوقف</option>
+                </select>
                 <button class="button" type="submit">بحث</button>
-                <a class="button secondary" href="{{ route('books.export', ['search' => $search]) }}">تنزيل CSV</a>
+                <a class="button secondary" href="{{ route('books.export', request()->only(['search', 'genre_id', 'publisher_id', 'status'])) }}">تنزيل CSV</a>
 
-                @if ($search !== '')
-                    <a class="button secondary" href="{{ route('books.index') }}">مسح البحث</a>
+                @if ($search !== '' || !empty($filters['genre_id']) || !empty($filters['publisher_id']) || !empty($filters['status']))
+                        <a class="button secondary" href="{{ route('books.index') }}">مسح الفلاتر</a>
                 @endif
             </form>
 
             @if ($books->isEmpty())
                 <div class="empty">
-                    @if ($search !== '')
-                        لا توجد كتب تطابق بحثك.
+                    @if ($search !== '' || !empty($filters['genre_id']) || !empty($filters['publisher_id']) || !empty($filters['status']))
+                        لا توجد كتب تطابق الفلاتر المحددة.
                     @else
                         لا توجد كتب في الفهرس حتى الآن.
                     @endif
