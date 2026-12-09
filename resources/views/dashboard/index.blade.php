@@ -108,9 +108,11 @@
 
         .tables {
             display: grid;
-            grid-template-columns: 1.4fr 1fr;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 18px;
         }
+
+        .purchase-orders-card { grid-column: 1 / -1; }
 
         .table-wrap {
             overflow-x: auto;
@@ -348,6 +350,63 @@
             </div>
         </section>
     </div>
+
+    @if (auth()->user()->role === 'admin')
+        <section class="card purchase-orders-card">
+            <h2>أحدث أوامر الشراء</h2>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>رقم الطلب</th>
+                            <th>المورد</th>
+                            <th>الفرع</th>
+                            <th>تاريخ الطلب</th>
+                            <th>الحالة</th>
+                            <th>الإجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($recentPurchaseOrders as $purchaseOrder)
+                            <tr>
+                                <td class="number">
+                                    <a href="{{ route('purchase-orders.print', $purchaseOrder) }}">
+                                        {{ $purchaseOrder->order_number }}
+                                    </a>
+                                </td>
+                                <td>{{ $purchaseOrder->supplier->name }}</td>
+                                <td>{{ $purchaseOrder->branch->name }}</td>
+                                <td>{{ $purchaseOrder->ordered_at->format('Y-m-d') }}</td>
+                                <td>
+                                    @switch($purchaseOrder->status)
+                                        @case('draft') مسودة @break
+                                        @case('approved') معتمد @break
+                                        @case('received') مستلم @break
+                                        @case('closed') مغلق @break
+                                        @default {{ $purchaseOrder->status }}
+                                    @endswitch
+                                </td>
+                                <td>
+                                    @if ($purchaseOrder->status === 'approved')
+                                        <a href="{{ route('purchase-orders.receiving.show', $purchaseOrder->order_number) }}">
+                                            تسجيل الاستلام
+                                        </a>
+                                    @else
+                                        <a href="{{ route('purchase-orders.print', $purchaseOrder) }}">عرض الطلب</a>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="empty">لا توجد أوامر شراء مسجلة حتى الآن.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
 
     <nav class="footer-links">
         @if (auth()->user()->role === 'admin')

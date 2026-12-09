@@ -20,7 +20,7 @@ class DashboardController extends Controller
         $isStaff = $user->role === 'staff';
         $staffBranchId = $isStaff ? (int) $user->branch_id : null;
 
-        if ($isStaff && !$staffBranchId) {
+        if ($isStaff && ! $staffBranchId) {
             abort(403, 'حسابك غير مرتبط بفرع.');
         }
 
@@ -58,7 +58,7 @@ class DashboardController extends Controller
         $inventoryBalances = $inventoryBalancesQuery
             ->groupBy('branch_id', 'book_id')
             ->get()
-            ->keyBy(fn ($row) => $row->branch_id . ':' . $row->book_id);
+            ->keyBy(fn ($row) => $row->branch_id.':'.$row->book_id);
 
         $reorderLevelsQuery = ReorderLevel::with(['branch', 'book']);
 
@@ -69,18 +69,16 @@ class DashboardController extends Controller
         $lowStockAlerts = $reorderLevelsQuery
             ->get()
             ->map(function ($level) use ($inventoryBalances) {
-                $key = $level->branch_id . ':' . $level->book_id;
+                $key = $level->branch_id.':'.$level->book_id;
                 $balance = (int) ($inventoryBalances->get($key)->balance ?? 0);
 
                 $level->setAttribute('current_quantity', $balance);
 
                 return $level;
             })
-            ->filter(fn ($level) =>
-                $level->book
+            ->filter(fn ($level) => $level->book
                 && $level->book->is_active
-                && $level->current_quantity <= $level->minimum_quantity
-            )
+                && $level->current_quantity <= $level->minimum_quantity)
             ->sortBy('current_quantity')
             ->values();
 
@@ -117,10 +115,18 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
+        $recentPurchaseOrders = $isStaff
+            ? collect()
+            : PurchaseOrder::with(['supplier', 'branch'])
+                ->latest('ordered_at')
+                ->limit(5)
+                ->get();
+
         return view('dashboard.index', compact(
             'metrics',
             'recentSales',
             'recentReturns',
+            'recentPurchaseOrders',
             'lowStockAlerts',
             'today'
         ));
