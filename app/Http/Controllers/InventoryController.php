@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Branch;
 use App\Models\Book;
+use App\Models\Branch;
 use App\Models\InventoryMovement;
 use App\Models\ReorderLevel;
 use Illuminate\Contracts\View\View;
@@ -18,6 +18,10 @@ class InventoryController extends Controller
     {
         $validated = $request->validate([
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'movement_book_id' => ['nullable', 'integer', 'exists:books,id'],
+            'movement_type' => ['nullable', 'in:opening,purchase_receipt,sale,return,adjustment,transfer_out,transfer_in'],
+            'movement_from_date' => ['nullable', 'date'],
+            'movement_to_date' => ['nullable', 'date'],
         ]);
 
         $user = $request->user();
@@ -82,9 +86,15 @@ class InventoryController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $movements = InventoryMovement::query()
+        $movementsQuery = InventoryMovement::query()
             ->with(['book', 'createdBy'])
             ->where('branch_id', $branchId ?? 0)
+            ->when(! empty($validated['movement_book_id']), fn ($query) => $query->where('book_id', $validated['movement_book_id']))
+            ->when(! empty($validated['movement_type']), fn ($query) => $query->where('movement_type', $validated['movement_type']))
+            ->when(! empty($validated['movement_from_date']), fn ($query) => $query->whereDate('created_at', '>=', $validated['movement_from_date']))
+            ->when(! empty($validated['movement_to_date']), fn ($query) => $query->whereDate('created_at', '<=', $validated['movement_to_date']));
+
+        $movements = $movementsQuery
             ->latest()
             ->paginate(15, ['*'], 'movement_page')
             ->withQueryString();
@@ -95,6 +105,7 @@ class InventoryController extends Controller
             'availableBooks' => $availableBooks,
             'books' => $books,
             'movements' => $movements,
+            'movementFilters' => $validated,
             'isAdmin' => $isAdmin,
         ]);
     }
@@ -273,8 +284,7 @@ class InventoryController extends Controller
 
             if ($currentBalance < $quantity) {
                 throw ValidationException::withMessages([
-                    'transfer_quantity' =>
-                        "الكمية المتوفرة في {$fromBranch->name} هي {$currentBalance} فقط.",
+                    'transfer_quantity' => "الكمية المتوفرة في {$fromBranch->name} هي {$currentBalance} فقط.",
                 ]);
             }
 

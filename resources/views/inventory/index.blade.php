@@ -111,6 +111,16 @@
             margin: 0;
         }
 
+        .movement-filters {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+            align-items: end;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .movement-filters .field { margin: 0; }
+
         .error {
             margin: 6px 0 0;
             color: #b42318;
@@ -163,6 +173,8 @@
             .field.full { grid-column: auto; }
             .toolbar { align-items: stretch; flex-direction: column; }
             .toolbar .field { width: 100%; }
+            .movement-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .movement-filter-actions { grid-column: 1 / -1; }
         }
     </style>
 </head>
@@ -217,6 +229,10 @@
                                 </option>
                             @endforeach
                         </select>
+                        <input type="hidden" name="movement_book_id" value="{{ $movementFilters['movement_book_id'] ?? '' }}">
+                        <input type="hidden" name="movement_type" value="{{ $movementFilters['movement_type'] ?? '' }}">
+                        <input type="hidden" name="movement_from_date" value="{{ $movementFilters['movement_from_date'] ?? '' }}">
+                        <input type="hidden" name="movement_to_date" value="{{ $movementFilters['movement_to_date'] ?? '' }}">
                     </div>
 
                     <button class="button" type="submit">عرض المخزون</button>
@@ -503,6 +519,58 @@
 
             <section class="card">
                 <h2>سجل الحركات - {{ $selectedBranch->name }}</h2>
+
+                <form class="movement-filters" method="GET" action="{{ route('inventory.index') }}">
+                    <input type="hidden" name="branch_id" value="{{ $selectedBranch->id }}">
+
+                    <div class="field">
+                        <label for="movement_book_id">الكتاب</label>
+                        <select id="movement_book_id" name="movement_book_id">
+                            <option value="">كل الكتب</option>
+                            @foreach ($availableBooks as $bookOption)
+                                <option value="{{ $bookOption->id }}" @selected(($movementFilters['movement_book_id'] ?? '') == $bookOption->id)>
+                                    {{ $bookOption->title }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="movement_type">نوع الحركة</label>
+                        <select id="movement_type" name="movement_type">
+                            <option value="">كل الأنواع</option>
+                            @foreach ($movementLabels as $type => $label)
+                                <option value="{{ $type }}" @selected(($movementFilters['movement_type'] ?? '') === $type)>
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="movement_from_date">من تاريخ</label>
+                        <input id="movement_from_date" name="movement_from_date" type="date"
+                               value="{{ $movementFilters['movement_from_date'] ?? '' }}">
+                    </div>
+
+                    <div class="field">
+                        <label for="movement_to_date">إلى تاريخ</label>
+                        <input id="movement_to_date" name="movement_to_date" type="date"
+                               value="{{ $movementFilters['movement_to_date'] ?? '' }}">
+                    </div>
+
+                    <div class="movement-filter-actions">
+                        <button class="button" type="submit">تصفية الحركات</button>
+                        @if (! empty($movementFilters['movement_book_id'])
+                            || ! empty($movementFilters['movement_type'])
+                            || ! empty($movementFilters['movement_from_date'])
+                            || ! empty($movementFilters['movement_to_date']))
+                            <a class="button secondary" href="{{ route('inventory.index', ['branch_id' => $selectedBranch->id]) }}">
+                                مسح الفلاتر
+                            </a>
+                        @endif
+                    </div>
+                </form>
 
                 @if ($movements->isEmpty())
                     <p class="empty">لا توجد حركات مسجلة لهذا الفرع حتى الآن.</p>
