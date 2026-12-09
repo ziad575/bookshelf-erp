@@ -135,6 +135,7 @@
                     aria-label="ابحث في الكتب"
                 >
                 <button class="button" type="submit">بحث</button>
+                <a class="button secondary" href="{{ route('books.export', ['search' => $search]) }}">تنزيل CSV</a>
 
                 @if ($search !== '')
                     <a class="button secondary" href="{{ route('books.index') }}">مسح البحث</a>

@@ -7,10 +7,12 @@ use App\Models\Book;
 use App\Models\Genre;
 use App\Models\Publisher;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BookController extends Controller
 {
@@ -22,7 +24,71 @@ class BookController extends Controller
 
         $search = trim($validated['search'] ?? '');
 
-        $books = Book::query()
+        $books = $this->filteredBooks($search)
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('books.index', [
+            'books' => $books,
+            'search' => $search,
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $search = trim($validated['search'] ?? '');
+
+        return response()->streamDownload(function () use ($search): void {
+            $output = fopen('php://output', 'w');
+
+            if ($output === false) {
+                throw new \RuntimeException('تعذر إنشاء ملف التصدير.');
+            }
+
+            try {
+                fwrite($output, "\xEF\xBB\xBF");
+                fputcsv($output, [
+                    'ISBN',
+                    'الكتاب',
+                    'الكتّاب',
+                    'النوع',
+                    'الناشر',
+                    'اللغة',
+                    'سعر البيع (د.أ)',
+                    'الحالة',
+                ], ',', '"', '\\');
+
+                $this->filteredBooks($search)
+                    ->orderBy('title')
+                    ->chunk(300, function ($books) use ($output): void {
+                        foreach ($books as $book) {
+                            fputcsv($output, [
+                                $this->safeCsvText($book->isbn ?? ''),
+                                $this->safeCsvText($book->title),
+                                $this->safeCsvText($book->authors->pluck('name')->implode('، ')),
+                                $this->safeCsvText($book->genre?->name ?? ''),
+                                $this->safeCsvText($book->publisher?->name ?? ''),
+                                $this->safeCsvText($book->language ?? ''),
+                                number_format($book->selling_price_fils / 1000, 3, '.', ''),
+                                $book->is_active ? 'نشط' : 'متوقف',
+                            ], ',', '"', '\\');
+                        }
+                    });
+            } finally {
+                fclose($output);
+            }
+        }, 'books-'.now()->format('Y-m-d').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function filteredBooks(string $search): Builder
+    {
+        return Book::query()
             ->with(['genre', 'publisher', 'authors'])
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($bookQuery) use ($search) {
@@ -33,15 +99,14 @@ class BookController extends Controller
                             $authorQuery->where('name', 'like', "%{$search}%");
                         });
                 });
-            })
-            ->orderBy('title')
-            ->paginate(10)
-            ->withQueryString();
+            });
+    }
 
-        return view('books.index', [
-            'books' => $books,
-            'search' => $search,
-        ]);
+    private function safeCsvText(string $value): string
+    {
+        return preg_match('/^[\p{Z}\s]*[=+\-@]/u', $value) === 1
+            ? "'{$value}"
+            : $value;
     }
 
     public function create(): View
@@ -131,7 +196,7 @@ class BookController extends Controller
         $authorIds = $data['author_ids'] ?? [];
 
         DB::transaction(function () use ($data, $authorIds, $book): void {
-            $book ??= new Book();
+            $book ??= new Book;
 
             $book->fill([
                 'title' => $data['title'],
