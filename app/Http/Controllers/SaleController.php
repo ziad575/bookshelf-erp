@@ -37,7 +37,7 @@ class SaleController extends Controller
                 ->where('is_active', true)
                 ->find(auth()->user()->branch_id);
 
-            if (!$branch) {
+            if (! $branch) {
                 abort(403, 'حسابك غير مرتبط بفرع نشط.');
             }
 
@@ -53,7 +53,20 @@ class SaleController extends Controller
             ->orderBy('title')
             ->get();
 
-        return view('sales.create', compact('branches', 'books'));
+        $stockByBranch = InventoryMovement::query()
+            ->whereIn('branch_id', $branches->pluck('id'))
+            ->selectRaw('branch_id, book_id, COALESCE(SUM(quantity_change), 0) as quantity')
+            ->groupBy('branch_id', 'book_id')
+            ->get()
+            ->groupBy('branch_id')
+            ->map(fn ($movements) => $movements->mapWithKeys(
+                fn (InventoryMovement $movement) => [
+                    (string) $movement->book_id => (int) $movement->quantity,
+                ]
+            )->all())
+            ->all();
+
+        return view('sales.create', compact('branches', 'books', 'stockByBranch'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -71,7 +84,7 @@ class SaleController extends Controller
         $user = $request->user();
 
         if ($user->role === 'staff') {
-            if (!$user->branch_id) {
+            if (! $user->branch_id) {
                 abort(403, 'حسابك غير مرتبط بفرع.');
             }
 
@@ -133,7 +146,7 @@ class SaleController extends Controller
             }
 
             $sale = Sale::create([
-                'sale_number' => 'SALE-' . now()->format('Ymd') . '-' . Str::upper(Str::random(6)),
+                'sale_number' => 'SALE-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
                 'branch_id' => $branchId,
                 'created_by' => auth()->id(),
                 'sold_at' => now(),
@@ -165,7 +178,7 @@ class SaleController extends Controller
                     'reference_type' => Sale::class,
                     'reference_id' => $sale->id,
                     'created_by' => auth()->id(),
-                    'note' => 'بيع رقم ' . $sale->sale_number,
+                    'note' => 'بيع رقم '.$sale->sale_number,
                 ]);
             }
 

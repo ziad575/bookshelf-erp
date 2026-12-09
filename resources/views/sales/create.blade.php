@@ -73,6 +73,8 @@
         }
         .item-row:first-of-type { padding-top: 0; }
         .book-search { margin-bottom: 8px; }
+        .stock-hint { margin-top: 6px; color: #718096; font-size: 13px; }
+        .stock-hint.error { color: #b42318; }
         .item-total { min-height: 42px; display: flex; align-items: center; font-weight: bold; }
         .totals {
             max-width: 360px;
@@ -208,6 +210,7 @@
                             <input name="items[{{ $index }}][quantity]" class="quantity-input"
                                    type="number" min="1" step="1"
                                    value="{{ $oldItem['quantity'] ?? 1 }}" required>
+                            <div class="stock-hint" aria-live="polite">اختر الفرع والكتاب لعرض الرصيد.</div>
                         </div>
 
                         <div>
@@ -264,6 +267,7 @@
         <div>
             <label>الكمية *</label>
             <input class="quantity-input" type="number" min="1" step="1" value="1" required>
+            <div class="stock-hint" aria-live="polite">اختر الفرع والكتاب لعرض الرصيد.</div>
         </div>
 
         <div>
@@ -278,6 +282,8 @@
 <script>
     const itemsContainer = document.getElementById('items');
     const itemTemplate = document.getElementById('item-template');
+    const branchSelect = document.getElementById('branch_id');
+    const stockByBranch = @js($stockByBranch);
     let nextIndex = {{ count($oldItems) }};
 
     function formatDinars(fils) {
@@ -292,6 +298,47 @@
         Array.from(bookSelect.options).forEach((option) => {
             const matchesSearch = (option.dataset.search || '').toLocaleLowerCase().includes(searchTerm);
             option.hidden = option.value !== '' && option.value !== bookSelect.value && !matchesSearch;
+        });
+    }
+
+    function updateStockAvailability() {
+        const branchId = branchSelect.value;
+        const rows = Array.from(itemsContainer.querySelectorAll('.item-row'));
+
+        rows.forEach((row) => {
+            const bookSelect = row.querySelector('.book-select');
+            const quantityInput = row.querySelector('.quantity-input');
+            const stockHint = row.querySelector('.stock-hint');
+            const bookId = bookSelect.value;
+
+            quantityInput.setCustomValidity('');
+            quantityInput.removeAttribute('max');
+            stockHint.classList.remove('error');
+
+            if (!branchId || !bookId) {
+                stockHint.textContent = 'اختر الفرع والكتاب لعرض الرصيد.';
+                return;
+            }
+
+            const available = Number(stockByBranch[branchId]?.[bookId] || 0);
+            const requestedByOtherRows = rows.reduce((total, otherRow) => {
+                if (otherRow === row || otherRow.querySelector('.book-select').value !== bookId) {
+                    return total;
+                }
+
+                return total + Number(otherRow.querySelector('.quantity-input').value || 0);
+            }, 0);
+            const allowedForRow = Math.max(0, available - requestedByOtherRows);
+            const requested = Number(quantityInput.value || 0);
+
+            quantityInput.max = String(allowedForRow);
+            stockHint.textContent = `المتوفر في الفرع: ${available} نسخة.`;
+
+            if (requested > allowedForRow) {
+                quantityInput.setCustomValidity(`المتوفر لهذا الكتاب ${available} نسخة فقط في هذا الفرع.`);
+                stockHint.textContent += ` الكمية المطلوبة تتجاوز المتاح؛ المتبقي لهذا البند ${allowedForRow}.`;
+                stockHint.classList.add('error');
+            }
         });
     }
 
@@ -326,11 +373,25 @@
         row.querySelector('.quantity-input').name = `items[${nextIndex}][quantity]`;
         nextIndex++;
         itemsContainer.appendChild(fragment);
+        updateStockAvailability();
         updateTotals();
     });
 
-    itemsContainer.addEventListener('input', updateTotals);
-    itemsContainer.addEventListener('change', updateTotals);
+    itemsContainer.addEventListener('input', (event) => {
+        updateTotals();
+
+        if (event.target.classList.contains('quantity-input')) {
+            updateStockAvailability();
+        }
+    });
+
+    itemsContainer.addEventListener('change', (event) => {
+        updateTotals();
+
+        if (event.target.classList.contains('book-select')) {
+            updateStockAvailability();
+        }
+    });
 
     itemsContainer.addEventListener('input', (event) => {
         if (event.target.classList.contains('book-search')) {
@@ -346,18 +407,22 @@
         }
     });
 
+    branchSelect.addEventListener('change', updateStockAvailability);
+
     itemsContainer.addEventListener('click', (event) => {
         if (event.target.classList.contains('remove-item')) {
             const rows = itemsContainer.querySelectorAll('.item-row');
 
             if (rows.length > 1) {
                 event.target.closest('.item-row').remove();
+                updateStockAvailability();
                 updateTotals();
             }
         }
     });
 
     document.getElementById('discount').addEventListener('input', updateTotals);
+    updateStockAvailability();
     updateTotals();
 </script>
 </body>
