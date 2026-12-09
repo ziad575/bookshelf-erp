@@ -135,6 +135,7 @@ class SaleController extends Controller
 
             $books = Book::whereIn('id', $quantitiesByBook->keys())
                 ->where('is_active', true)
+                ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
