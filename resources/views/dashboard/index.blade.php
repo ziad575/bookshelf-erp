@@ -241,6 +241,11 @@
         </div>
 
         <div class="metric">
+            <div class="metric-label">أوامر شراء متأخرة</div>
+            <div class="metric-value">{{ number_format($metrics['overdue_purchase_orders']) }}</div>
+        </div>
+
+        <div class="metric">
             <div class="metric-label">كتب عند حد إعادة الطلب أو أقل</div>
             <div class="metric-value">{{ number_format($metrics['low_stock_count']) }}</div>
         </div>
@@ -395,6 +400,43 @@
     </div>
 
     @if (auth()->user()->role === 'admin')
+        <section class="card">
+            <h2>أوامر شراء تجاوزت موعد الوصول</h2>
+
+            @if ($overduePurchaseOrders->isEmpty())
+                <p class="muted">لا توجد أوامر معتمدة متأخرة عن موعد وصولها.</p>
+            @else
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>رقم الطلب</th>
+                                <th>المورد</th>
+                                <th>الفرع</th>
+                                <th>موعد الوصول</th>
+                                <th>الإجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($overduePurchaseOrders as $purchaseOrder)
+                                <tr>
+                                    <td class="number">{{ $purchaseOrder->order_number }}</td>
+                                    <td>{{ $purchaseOrder->supplier->name }}</td>
+                                    <td>{{ $purchaseOrder->branch->name }}</td>
+                                    <td>{{ $purchaseOrder->expected_at->format('Y-m-d') }}</td>
+                                    <td>
+                                        <a href="{{ route('purchase-orders.receiving.show', $purchaseOrder->order_number) }}">
+                                            تسجيل الاستلام
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+
         <section class="card purchase-orders-card">
             <h2>أحدث أوامر الشراء</h2>
 

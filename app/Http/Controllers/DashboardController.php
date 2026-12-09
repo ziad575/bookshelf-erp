@@ -100,6 +100,23 @@ class DashboardController extends Controller
             'low_stock_count' => $lowStockAlerts->count(),
         ];
 
+        $overduePurchaseOrdersQuery = PurchaseOrder::query()
+            ->where('status', PurchaseOrder::STATUS_APPROVED)
+            ->whereNotNull('expected_at')
+            ->whereDate('expected_at', '<', $today);
+
+        $overduePurchaseOrders = $isStaff
+            ? collect()
+            : (clone $overduePurchaseOrdersQuery)
+                ->with(['supplier', 'branch'])
+                ->orderBy('expected_at')
+                ->limit(5)
+                ->get();
+
+        $metrics['overdue_purchase_orders'] = $isStaff
+            ? 0
+            : (clone $overduePurchaseOrdersQuery)->count();
+
         $recentSalesQuery = Sale::with('branch')->latest('sold_at');
 
         if ($isStaff) {
@@ -133,6 +150,7 @@ class DashboardController extends Controller
             'recentSales',
             'recentReturns',
             'recentPurchaseOrders',
+            'overduePurchaseOrders',
             'lowStockAlerts',
             'today'
         ));
