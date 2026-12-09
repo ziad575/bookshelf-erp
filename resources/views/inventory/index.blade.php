@@ -561,6 +561,15 @@
 
                     <div class="movement-filter-actions">
                         <button class="button" type="submit">تصفية الحركات</button>
+                        <a class="button secondary" href="{{ route('inventory.movements.export', [
+                            'branch_id' => $selectedBranch->id,
+                            'movement_book_id' => $movementFilters['movement_book_id'] ?? '',
+                            'movement_type' => $movementFilters['movement_type'] ?? '',
+                            'movement_from_date' => $movementFilters['movement_from_date'] ?? '',
+                            'movement_to_date' => $movementFilters['movement_to_date'] ?? '',
+                        ]) }}">
+                            تنزيل CSV
+                        </a>
                         @if (! empty($movementFilters['movement_book_id'])
                             || ! empty($movementFilters['movement_type'])
                             || ! empty($movementFilters['movement_from_date'])

@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\InventoryMovementExportController;
 use App\Http\Controllers\InventoryReportController;
 use App\Http\Controllers\InventoryReportExportController;
 use App\Http\Controllers\InventoryTransferController;
@@ -51,6 +52,9 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/inventory', [InventoryController::class, 'index'])
             ->name('inventory.index');
+
+        Route::get('/inventory/movements/export', [InventoryMovementExportController::class, 'export'])
+            ->name('inventory.movements.export');
 
         Route::get('/reports/inventory', [InventoryReportController::class, 'index'])
             ->name('reports.inventory');
