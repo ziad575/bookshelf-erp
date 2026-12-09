@@ -35,6 +35,11 @@ class DashboardController extends Controller
 
         $salesCountToday = (clone $todaySales)->count();
         $salesTotalTodayFils = (clone $todaySales)->sum('total_fils');
+        $salesByPaymentMethod = (clone $todaySales)
+            ->selectRaw('payment_method, COUNT(*) as transaction_count, COALESCE(SUM(total_fils), 0) as total_fils')
+            ->groupBy('payment_method')
+            ->get()
+            ->keyBy('payment_method');
 
         $todayReturns = SalesReturn::whereDate('returned_at', $today);
 
@@ -124,6 +129,7 @@ class DashboardController extends Controller
 
         return view('dashboard.index', compact(
             'metrics',
+            'salesByPaymentMethod',
             'recentSales',
             'recentReturns',
             'recentPurchaseOrders',

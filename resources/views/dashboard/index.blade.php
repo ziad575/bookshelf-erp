@@ -247,6 +247,35 @@
     </section>
 
     <section class="card">
+        <h2>مبيعات اليوم حسب طريقة الدفع</h2>
+        <p class="muted">المبالغ هنا قبل احتساب الاستردادات، وهي معروضة في ملخص اليوم أعلاه.</p>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>طريقة الدفع</th>
+                        <th>عدد العمليات</th>
+                        <th>إجمالي المبيعات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (['cash' => 'نقدًا', 'card' => 'بطاقة', 'transfer' => 'تحويل'] as $method => $label)
+                        @php($paymentSummary = $salesByPaymentMethod->get($method))
+                        <tr>
+                            <td>{{ $label }}</td>
+                            <td>{{ number_format($paymentSummary->transaction_count ?? 0) }}</td>
+                            <td class="number">
+                                {{ number_format(($paymentSummary->total_fils ?? 0) / 1000, 3) }} د.أ
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card">
         <h2>تنبيهات المخزون المنخفض</h2>
 
         @if ($lowStockAlerts->isEmpty())
