@@ -93,6 +93,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/books/{book}/status', [BookController::class, 'toggleStatus'])
             ->name('books.status');
 
+        Route::get('/inventory/transfers/export', [InventoryTransferController::class, 'export'])
+            ->name('inventory.transfers.export');
+
         Route::get('/inventory/transfers', [InventoryTransferController::class, 'index'])
             ->name('inventory.transfers.index');
 

@@ -97,6 +97,7 @@
                 </div>
                 <div class="actions">
                     <button class="button" type="submit">عرض النتائج</button>
+                    <a class="button" href="{{ route('inventory.transfers.export', request()->only(['from_branch_id', 'to_branch_id', 'book_id', 'date_from', 'date_to'])) }}">تنزيل CSV</a>
                     <a class="button secondary" href="{{ route('inventory.transfers.index') }}">مسح الفلاتر</a>
                 </div>
             </form>
