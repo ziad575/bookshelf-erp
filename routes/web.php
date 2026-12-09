@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InventoryReportController;
 use App\Http\Controllers\InventoryReportExportController;
+use App\Http\Controllers\InventoryTransferController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\PurchaseOrderReceivingController;
@@ -41,7 +42,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/account/password', [PasswordController::class, 'update'])
         ->name('password.update');
 
-    Route::middleware(EnsureRole::class . ':admin,staff')->group(function () {
+    Route::middleware(EnsureRole::class.':admin,staff')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])
             ->name('dashboard');
 
@@ -76,7 +77,7 @@ Route::middleware('auth')->group(function () {
             ->name('sales.show');
     });
 
-    Route::middleware(EnsureRole::class . ':admin')->group(function () {
+    Route::middleware(EnsureRole::class.':admin')->group(function () {
         Route::get('/books/create', [BookController::class, 'create'])
             ->name('books.create');
 
@@ -91,6 +92,9 @@ Route::middleware('auth')->group(function () {
 
         Route::patch('/books/{book}/status', [BookController::class, 'toggleStatus'])
             ->name('books.status');
+
+        Route::get('/inventory/transfers', [InventoryTransferController::class, 'index'])
+            ->name('inventory.transfers.index');
 
         Route::post('/inventory/movements', [InventoryController::class, 'store'])
             ->name('inventory.movements.store');

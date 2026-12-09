@@ -28,6 +28,8 @@
             margin-bottom: 22px;
         }
 
+        .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
         h1 { margin: 0 0 8px; font-size: 29px; }
         h2 { margin: 0 0 16px; font-size: 19px; }
         .subtitle { margin: 0; color: #657089; }
@@ -184,7 +186,12 @@
                 <p class="subtitle">الأرصدة والتنبيهات محسوبة من سجل الحركات وحدود إعادة الطلب.</p>
             </div>
 
-            <a class="button secondary" href="{{ route('books.index') }}">العودة إلى فهرس الكتب</a>
+            <div class="header-actions">
+                @if ($isAdmin)
+                    <a class="button" href="{{ route('inventory.transfers.index') }}">سجل التحويلات بين الفروع</a>
+                @endif
+                <a class="button secondary" href="{{ route('books.index') }}">العودة إلى فهرس الكتب</a>
+            </div>
         </header>
 
         @if (session('success'))
