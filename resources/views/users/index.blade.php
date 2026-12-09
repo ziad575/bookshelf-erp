@@ -99,6 +99,7 @@
 
         <div>
             <a class="button secondary" href="{{ route('dashboard') }}">لوحة التحكم</a>
+            <a class="button secondary" href="{{ route('users.export', request()->only(['search', 'role', 'branch_id', 'status'])) }}">تنزيل CSV</a>
             <a class="button" href="{{ route('users.create') }}">إضافة مستخدم</a>
         </div>
     </header>

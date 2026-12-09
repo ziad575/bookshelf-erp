@@ -4,37 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Models\Branch;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
 {
     public function index(Request $request): View
     {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:150'],
-            'role' => ['nullable', Rule::in(['admin', 'staff'])],
-            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'status' => ['nullable', Rule::in(['active', 'inactive'])],
-        ]);
-
+        $filters = $this->validatedFilters($request);
         $search = trim($filters['search'] ?? '');
 
-        $users = User::query()
+        $users = $this->filteredUsers($filters)
             ->with('branch')
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($userQuery) use ($search) {
-                    $userQuery
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
-            })
-            ->when(isset($filters['role']), fn ($query) => $query->where('role', $filters['role']))
-            ->when(isset($filters['branch_id']), fn ($query) => $query->where('branch_id', $filters['branch_id']))
-            ->when(isset($filters['status']), fn ($query) => $query->where('is_active', $filters['status'] === 'active'))
             ->orderBy('name')
             ->paginate(15);
 
@@ -46,6 +32,81 @@ class UserController extends Controller
             'filters' => $filters,
             'search' => $search,
         ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $filters = $this->validatedFilters($request);
+
+        return response()->streamDownload(function () use ($filters): void {
+            $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
+
+            fputcsv($output, [
+                'الاسم',
+                'البريد الإلكتروني',
+                'الدور',
+                'الفرع',
+                'الحالة',
+                'تاريخ إنشاء الحساب',
+            ], ',', '"', '\\');
+
+            $this->filteredUsers($filters)
+                ->with('branch')
+                ->orderBy('name')
+                ->chunk(500, function ($users) use ($output): void {
+                    foreach ($users as $user) {
+                        fputcsv($output, [
+                            $this->safeCsvText($user->name),
+                            $this->safeCsvText($user->email),
+                            $user->role === 'admin' ? 'مدير النظام' : 'موظف',
+                            $this->safeCsvText($user->branch?->name ?? ''),
+                            $user->is_active ? 'نشط' : 'موقوف',
+                            $user->created_at?->format('Y-m-d'),
+                        ], ',', '"', '\\');
+                    }
+                });
+
+            fclose($output);
+        }, 'users-'.now()->format('Y-m-d').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function validatedFilters(Request $request): array
+    {
+        return $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+            'role' => ['nullable', Rule::in(['admin', 'staff'])],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+        ]);
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function filteredUsers(array $filters): Builder
+    {
+        $search = trim($filters['search'] ?? '');
+
+        return User::query()
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $query->where(function (Builder $userQuery) use ($search): void {
+                    $userQuery
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                });
+            })
+            ->when(isset($filters['role']), fn (Builder $query) => $query->where('role', $filters['role']))
+            ->when(isset($filters['branch_id']), fn (Builder $query) => $query->where('branch_id', $filters['branch_id']))
+            ->when(isset($filters['status']), fn (Builder $query) => $query->where('is_active', $filters['status'] === 'active'));
+    }
+
+    private function safeCsvText(string $value): string
+    {
+        return preg_match('/^[\p{Z}\s]*[=+\-@]/u', $value) === 1
+            ? "'{$value}"
+            : $value;
     }
 
     public function create(): View
