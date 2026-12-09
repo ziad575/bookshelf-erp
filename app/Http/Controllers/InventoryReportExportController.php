@@ -49,7 +49,10 @@ class InventoryReportExportController extends Controller
             ->pluck('minimum_quantity', 'book_id');
 
         $books = Book::query()
-            ->where('is_active', true)
+            ->where(function ($query) use ($quantities) {
+                $query->where('is_active', true)
+                    ->orWhereIn('id', $quantities->keys());
+            })
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($bookQuery) use ($search) {
                     $bookQuery
@@ -67,15 +70,16 @@ class InventoryReportExportController extends Controller
 
                 return [
                     'title' => $book->title,
+                    'is_active' => $book->is_active,
                     'isbn' => $book->isbn ?: '—',
                     'quantity' => $quantity,
                     'minimum' => $minimum,
-                    'suggested' => $minimum === null
+                    'suggested' => ! $book->is_active || $minimum === null
                         ? 0
                         : max($minimum - $quantity + 1, 0),
                     'cost' => (int) $book->cost_price_fils,
                     'value' => $quantity * (int) $book->cost_price_fils,
-                    'low' => $minimum !== null && $quantity <= $minimum,
+                    'low' => $book->is_active && $minimum !== null && $quantity <= $minimum,
                 ];
             });
 
@@ -88,7 +92,7 @@ class InventoryReportExportController extends Controller
         $totalValueFils = $books->sum('value');
         $lowStockCount = $books->where('low', true)->count();
 
-        $filename = 'inventory-report-' . $branch->id . '.xls';
+        $filename = 'inventory-report-'.$branch->id.'.xls';
 
         return response()->streamDownload(function () use (
             $branch,
@@ -160,7 +164,7 @@ class InventoryReportExportController extends Controller
                 <table class="summary">
                     <tbody>
                         <tr>
-                            <th style="width: 180px;">عدد الكتب النشطة</th>
+                            <th style="width: 180px;">عدد الكتب في التقرير</th>
                             <td><?= number_format($totalBooks) ?></td>
                             <th style="width: 180px;">إجمالي النسخ</th>
                             <td><?= number_format($totalCopies) ?></td>
@@ -190,9 +194,9 @@ class InventoryReportExportController extends Controller
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($books as $book): ?>
+                        <?php foreach ($books as $book) { ?>
                             <tr>
-                                <td><?= e($book['title']) ?></td>
+                                <td><?= e($book['title']) ?><?= $book['is_active'] ? '' : ' (موقوف)' ?></td>
                                 <td class="text"><?= e($book['isbn']) ?></td>
                                 <td><?= number_format($book['quantity']) ?></td>
                                 <td>
@@ -201,7 +205,7 @@ class InventoryReportExportController extends Controller
                                         : number_format($book['minimum']) ?>
                                 </td>
                                 <td>
-                                    <?= $book['minimum'] === null
+                                    <?= ! $book['is_active'] || $book['minimum'] === null
                                         ? '—'
                                         : number_format($book['suggested']) ?>
                                 </td>
@@ -211,19 +215,21 @@ class InventoryReportExportController extends Controller
                                 <td class="amount">
                                     <?= number_format($book['value'] / 1000, 3) ?>
                                 </td>
-                                <td class="<?= $book['low'] ? 'low' : ($book['minimum'] === null ? '' : 'good') ?>">
-                                    <?= $book['low']
-                                        ? 'منخفض المخزون'
-                                        : ($book['minimum'] === null ? 'لم يحدد الحد' : 'جيد') ?>
+                                <td class="<?= ! $book['is_active'] ? '' : ($book['low'] ? 'low' : ($book['minimum'] === null ? '' : 'good')) ?>">
+                                    <?= ! $book['is_active']
+                                        ? 'إعادة الطلب متوقفة'
+                                        : ($book['low']
+                                            ? 'منخفض المخزون'
+                                            : ($book['minimum'] === null ? 'لم يحدد الحد' : 'جيد')) ?>
                                 </td>
                             </tr>
-                        <?php endforeach; ?>
+                        <?php } ?>
 
-                        <?php if ($books->isEmpty()): ?>
+                        <?php if ($books->isEmpty()) { ?>
                             <tr>
                                 <td colspan="8">لا توجد كتب مطابقة للفلاتر المحددة.</td>
                             </tr>
-                        <?php endif; ?>
+                        <?php } ?>
                     </tbody>
                 </table>
             </body>

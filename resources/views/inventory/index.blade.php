@@ -457,7 +457,7 @@
                 <h2>الأرصدة الحالية - {{ $selectedBranch->name }}</h2>
 
                 @if ($books->isEmpty())
-                    <p class="empty">لا توجد كتب نشطة لعرضها.</p>
+                    <p class="empty">لا توجد كتب أو حركات مخزون لعرضها.</p>
                 @else
                     <div class="table-wrap">
                         <table>
@@ -478,12 +478,19 @@
                                         $isLow = $minimum !== null && $stock <= $minimum;
                                     @endphp
                                     <tr>
-                                        <td>{{ $book->title }}</td>
+                                        <td>
+                                            {{ $book->title }}
+                                            @unless ($book->is_active)
+                                                <span class="muted">(موقوف)</span>
+                                            @endunless
+                                        </td>
                                         <td>{{ $book->isbn ?: 'غير مسجل' }}</td>
                                         <td class="balance">{{ $stock }} نسخة</td>
                                         <td>{{ $minimum ?? 'غير محدد' }}</td>
                                         <td>
-                                            @if ($minimum === null)
+                                            @if (! $book->is_active)
+                                                <span class="muted">إعادة الطلب متوقفة</span>
+                                            @elseif ($minimum === null)
                                                 <span class="muted">لم يُحدد الحد</span>
                                             @elseif ($isLow)
                                                 <span class="low-stock">مخزون منخفض</span>

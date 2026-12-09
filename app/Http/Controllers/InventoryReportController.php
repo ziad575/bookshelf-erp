@@ -53,7 +53,10 @@ class InventoryReportController extends Controller
             ->pluck('minimum_quantity', 'book_id');
 
         $books = Book::query()
-            ->where('is_active', true)
+            ->where(function ($query) use ($quantities) {
+                $query->where('is_active', true)
+                    ->orWhereIn('id', $quantities->keys());
+            })
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($bookQuery) use ($search) {
                     $bookQuery
@@ -69,7 +72,7 @@ class InventoryReportController extends Controller
                     ? (int) $reorderLevels[$book->id]
                     : null;
 
-                $isLowStock = $minimum !== null && $quantity <= $minimum;
+                $isLowStock = $book->is_active && $minimum !== null && $quantity <= $minimum;
 
                 $book->setAttribute('current_stock', $quantity);
                 $book->setAttribute('minimum_quantity', $minimum);
@@ -80,7 +83,9 @@ class InventoryReportController extends Controller
                 $book->setAttribute('is_low_stock', $isLowStock);
                 $book->setAttribute(
                     'suggested_order_quantity',
-                    $minimum === null ? 0 : max($minimum - $quantity + 1, 0)
+                    ! $book->is_active || $minimum === null
+                        ? 0
+                        : max($minimum - $quantity + 1, 0)
                 );
 
                 return $book;

@@ -71,7 +71,14 @@ class InventoryController extends Controller
             ->get(['id', 'title']);
 
         $books = Book::query()
-            ->where('is_active', true)
+            ->where(function ($query) use ($branchId) {
+                $query->where('is_active', true)
+                    ->when($branchId !== null, function ($bookQuery) use ($branchId) {
+                        $bookQuery->orWhereHas('inventoryMovements', function ($movementQuery) use ($branchId) {
+                            $movementQuery->where('branch_id', $branchId);
+                        });
+                    });
+            })
             ->with([
                 'reorderLevels' => function ($query) use ($branchId) {
                     $query->where('branch_id', $branchId);

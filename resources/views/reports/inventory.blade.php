@@ -285,7 +285,7 @@
     <section class="card">
         <div class="summary">
             <div class="summary-item">
-                <span>الكتب النشطة</span>
+                <span>الكتب المسجلة في التقرير</span>
                 <strong>{{ number_format($totalBooks) }}</strong>
             </div>
 
@@ -327,7 +327,12 @@
                 <tbody>
                     @forelse ($books as $book)
                         <tr>
-                            <td>{{ $book->title }}</td>
+                            <td>
+                                {{ $book->title }}
+                                @unless ($book->is_active)
+                                    <span class="badge">موقوف</span>
+                                @endunless
+                            </td>
                             <td>{{ $book->isbn ?: '—' }}</td>
                             <td>{{ number_format($book->current_stock) }}</td>
                             <td>
@@ -336,14 +341,16 @@
                                     : number_format($book->minimum_quantity) }}
                             </td>
                             <td>
-                                {{ $book->minimum_quantity === null
+                                {{ ! $book->is_active || $book->minimum_quantity === null
                                     ? '—'
                                     : number_format($book->suggested_order_quantity) }}
                             </td>
                             <td>{{ number_format($book->cost_price_fils / 1000, 3) }} د.أ</td>
                             <td>{{ number_format($book->stock_value_fils / 1000, 3) }} د.أ</td>
                             <td>
-                                @if ($book->is_low_stock)
+                                @if (! $book->is_active)
+                                    <span class="badge">إعادة الطلب متوقفة</span>
+                                @elseif ($book->is_low_stock)
                                     <span class="badge low">منخفض المخزون</span>
                                 @elseif ($book->minimum_quantity === null)
                                     <span class="badge">لم يحدد الحد</span>
@@ -352,7 +359,7 @@
                                 @endif
                             </td>
                             <td>
-                                @if ($isAdmin && $book->suggested_order_quantity > 0)
+                                @if ($isAdmin && $book->is_active && $book->suggested_order_quantity > 0)
                                     <a class="button secondary"
                                        href="{{ route('purchase-orders.index', [
                                             'branch_id' => $branch->id,
