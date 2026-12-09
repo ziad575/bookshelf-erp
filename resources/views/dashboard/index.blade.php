@@ -261,6 +261,9 @@
                             <th>الرصيد الحالي</th>
                             <th>حد إعادة الطلب</th>
                             <th>الحالة</th>
+                            @if (auth()->user()->role === 'admin')
+                                <th>إجراء</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -271,6 +274,17 @@
                                 <td>{{ number_format($alert->current_quantity) }}</td>
                                 <td>{{ number_format($alert->minimum_quantity) }}</td>
                                 <td>إعادة طلب مطلوبة</td>
+                                @if (auth()->user()->role === 'admin')
+                                    <td>
+                                        <a href="{{ route('purchase-orders.index', [
+                                            'branch_id' => $alert->branch_id,
+                                            'suggested_book_id' => $alert->book_id,
+                                            'suggested_quantity' => max(1, $alert->minimum_quantity - $alert->current_quantity),
+                                        ]) }}">
+                                            إنشاء أمر شراء مقترح
+                                        </a>
+                                    </td>
+                                @endif
                             </tr>
                         @endforeach
                     </tbody>
