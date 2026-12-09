@@ -118,6 +118,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/suppliers', [SupplierController::class, 'store'])
             ->name('suppliers.store');
 
+        Route::get('/suppliers/{supplier}', [SupplierController::class, 'show'])
+            ->name('suppliers.show');
+
         Route::get('/suppliers/{supplier}/edit', [SupplierController::class, 'edit'])
             ->name('suppliers.edit');
 

@@ -302,6 +302,9 @@
                                         @endif
                                     </td>
                                     <td class="actions">
+                                        <a class="button secondary" href="{{ route('suppliers.show', $supplier) }}">
+                                            عرض
+                                        </a>
                                         <a class="button secondary" href="{{ route('suppliers.edit', $supplier) }}">
                                             تعديل
                                         </a>

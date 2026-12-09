@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SupplierController extends Controller
 {
@@ -61,6 +64,39 @@ class SupplierController extends Controller
         return redirect()
             ->route('suppliers.index')
             ->with('success', 'تمت إضافة المورد بنجاح.');
+    }
+
+    public function show(Supplier $supplier): View
+    {
+        $supplier->loadCount([
+            'purchaseOrders',
+            'purchaseOrders as draft_orders_count' => fn (Builder $query) => $query
+                ->where('status', PurchaseOrder::STATUS_DRAFT),
+            'purchaseOrders as approved_orders_count' => fn (Builder $query) => $query
+                ->where('status', PurchaseOrder::STATUS_APPROVED),
+            'purchaseOrders as received_orders_count' => fn (Builder $query) => $query
+                ->where('status', PurchaseOrder::STATUS_RECEIVED),
+            'purchaseOrders as closed_orders_count' => fn (Builder $query) => $query
+                ->where('status', PurchaseOrder::STATUS_CLOSED),
+        ]);
+
+        $purchaseOrders = $supplier->purchaseOrders()
+            ->with(['branch', 'items.book'])
+            ->withCount('items')
+            ->latest('ordered_at')
+            ->latest('id')
+            ->paginate(10);
+
+        $totalAmountFils = DB::table('purchase_order_items')
+            ->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
+            ->where('purchase_orders.supplier_id', $supplier->id)
+            ->sum(DB::raw('purchase_order_items.quantity_ordered * purchase_order_items.unit_cost_fils'));
+
+        return view('suppliers.show', [
+            'supplier' => $supplier,
+            'purchaseOrders' => $purchaseOrders,
+            'totalAmountFils' => (int) $totalAmountFils,
+        ]);
     }
 
     public function edit(Supplier $supplier): View
