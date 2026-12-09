@@ -63,6 +63,34 @@ class SupplierController extends Controller
             ->with('success', 'تمت إضافة المورد بنجاح.');
     }
 
+    public function edit(Supplier $supplier): View
+    {
+        return view('suppliers.edit', compact('supplier'));
+    }
+
+    public function update(Request $request, Supplier $supplier): RedirectResponse
+    {
+        $validated = $request->validate(
+            [
+                'name' => ['required', 'string', 'max:255'],
+                'contact_name' => ['nullable', 'string', 'max:255'],
+                'phone' => ['nullable', 'string', 'max:30'],
+                'email' => ['nullable', 'email', 'max:255'],
+                'address' => ['nullable', 'string', 'max:2000'],
+            ],
+            [
+                'name.required' => 'اكتب اسم المورد.',
+                'email.email' => 'أدخل بريدًا إلكترونيًا صالحًا.',
+            ]
+        );
+
+        $supplier->update($validated);
+
+        return redirect()
+            ->route('suppliers.index')
+            ->with('success', 'تم تحديث بيانات المورد بنجاح.');
+    }
+
     public function toggleStatus(Supplier $supplier): RedirectResponse
     {
         $supplier->update([

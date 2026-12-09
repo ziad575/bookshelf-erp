@@ -118,6 +118,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/suppliers', [SupplierController::class, 'store'])
             ->name('suppliers.store');
 
+        Route::get('/suppliers/{supplier}/edit', [SupplierController::class, 'edit'])
+            ->name('suppliers.edit');
+
+        Route::put('/suppliers/{supplier}', [SupplierController::class, 'update'])
+            ->name('suppliers.update');
+
         Route::patch('/suppliers/{supplier}/status', [SupplierController::class, 'toggleStatus'])
             ->name('suppliers.status');
 

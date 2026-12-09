@@ -139,7 +139,8 @@
         .active { color: #176b32; font-weight: 600; }
         .inactive { color: #795200; font-weight: 600; }
         .empty { padding: 24px 12px; color: #657089; text-align: center; }
-        .actions form { display: inline; }
+        .actions { display: flex; align-items: center; gap: 6px; }
+        .actions form { display: inline; margin: 0; }
 
         .links {
             display: flex;
@@ -301,6 +302,9 @@
                                         @endif
                                     </td>
                                     <td class="actions">
+                                        <a class="button secondary" href="{{ route('suppliers.edit', $supplier) }}">
+                                            تعديل
+                                        </a>
                                         <form
                                             method="POST"
                                             action="{{ route('suppliers.status', $supplier) }}"
