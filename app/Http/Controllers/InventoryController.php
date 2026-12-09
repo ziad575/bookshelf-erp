@@ -22,9 +22,10 @@ class InventoryController extends Controller
 
         $user = $request->user();
         $isStaff = $user->role === 'staff';
+        $isAdmin = $user->role === 'admin';
 
         if ($isStaff) {
-            if (!$user->branch_id) {
+            if (! $user->branch_id) {
                 abort(403, 'لم يتم ربط حسابك بفرع.');
             }
 
@@ -94,6 +95,7 @@ class InventoryController extends Controller
             'availableBooks' => $availableBooks,
             'books' => $books,
             'movements' => $movements,
+            'isAdmin' => $isAdmin,
         ]);
     }
 
@@ -120,7 +122,7 @@ class InventoryController extends Controller
             ]
         );
 
-        DB::transaction(function () use ($validated): void {
+        DB::transaction(function () use ($validated, $request): void {
             $branch = Branch::query()
                 ->lockForUpdate()
                 ->findOrFail($validated['branch_id']);
@@ -129,13 +131,13 @@ class InventoryController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($validated['book_id']);
 
-            if (!$branch->is_active) {
+            if (! $branch->is_active) {
                 throw ValidationException::withMessages([
                     'branch_id' => 'هذا الفرع متوقف.',
                 ]);
             }
 
-            if (!$book->is_active) {
+            if (! $book->is_active) {
                 throw ValidationException::withMessages([
                     'book_id' => 'هذا الكتاب متوقف.',
                 ]);
@@ -184,7 +186,7 @@ class InventoryController extends Controller
                     ? 'opening_balance'
                     : 'manual_adjustment',
                 'reference_id' => null,
-                'created_by' => auth()->id(),
+                'created_by' => $request->user()?->id,
                 'note' => $validated['note'],
             ]);
         });
@@ -192,6 +194,120 @@ class InventoryController extends Controller
         return redirect()
             ->route('inventory.index', ['branch_id' => $validated['branch_id']])
             ->with('success', 'تم تسجيل حركة المخزون بنجاح.');
+    }
+
+    public function transfer(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(
+            [
+                'from_branch_id' => ['required', 'integer', 'exists:branches,id'],
+                'to_branch_id' => ['required', 'integer', 'different:from_branch_id', 'exists:branches,id'],
+                'transfer_book_id' => ['required', 'integer', 'exists:books,id'],
+                'transfer_quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+                'transfer_note' => ['required', 'string', 'max:1000'],
+            ],
+            [
+                'from_branch_id.required' => 'اختر الفرع المصدر.',
+                'to_branch_id.required' => 'اختر الفرع المستقبِل.',
+                'to_branch_id.different' => 'يجب أن يكون الفرع المستقبِل مختلفًا عن المصدر.',
+                'transfer_book_id.required' => 'اختر الكتاب المراد نقله.',
+                'transfer_quantity.required' => 'أدخل الكمية المراد نقلها.',
+                'transfer_quantity.integer' => 'يجب أن تكون الكمية عددًا صحيحًا.',
+                'transfer_quantity.min' => 'يجب أن تكون الكمية واحدًا على الأقل.',
+                'transfer_note.required' => 'اكتب سبب النقل.',
+            ]
+        );
+
+        if ((int) $validated['from_branch_id'] === (int) $validated['to_branch_id']) {
+            throw ValidationException::withMessages([
+                'to_branch_id' => 'اختر فرعًا مستقبِلًا مختلفًا عن الفرع المصدر.',
+            ]);
+        }
+
+        DB::transaction(function () use ($validated, $request): void {
+            $branchIds = [
+                (int) $validated['from_branch_id'],
+                (int) $validated['to_branch_id'],
+            ];
+
+            sort($branchIds);
+
+            $lockedBranches = Branch::query()
+                ->whereIn('id', $branchIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $fromBranch = $lockedBranches->get((int) $validated['from_branch_id']);
+            $toBranch = $lockedBranches->get((int) $validated['to_branch_id']);
+
+            if (! $fromBranch || ! $toBranch) {
+                throw ValidationException::withMessages([
+                    'from_branch_id' => 'تعذر العثور على أحد الفرعين.',
+                ]);
+            }
+
+            if (! $fromBranch->is_active || ! $toBranch->is_active) {
+                throw ValidationException::withMessages([
+                    'to_branch_id' => 'يجب أن يكون الفرعان نشطين لإتمام النقل.',
+                ]);
+            }
+
+            $book = Book::query()
+                ->lockForUpdate()
+                ->findOrFail($validated['transfer_book_id']);
+
+            if (! $book->is_active) {
+                throw ValidationException::withMessages([
+                    'transfer_book_id' => 'هذا الكتاب متوقف.',
+                ]);
+            }
+
+            $currentBalance = (int) InventoryMovement::query()
+                ->where('branch_id', $fromBranch->id)
+                ->where('book_id', $book->id)
+                ->sum('quantity_change');
+
+            $quantity = (int) $validated['transfer_quantity'];
+
+            if ($currentBalance < $quantity) {
+                throw ValidationException::withMessages([
+                    'transfer_quantity' =>
+                        "الكمية المتوفرة في {$fromBranch->name} هي {$currentBalance} فقط.",
+                ]);
+            }
+
+            $outMovement = InventoryMovement::create([
+                'branch_id' => $fromBranch->id,
+                'book_id' => $book->id,
+                'movement_type' => InventoryMovement::TYPE_TRANSFER_OUT,
+                'quantity_change' => -$quantity,
+                'reference_type' => 'branch_transfer',
+                'reference_id' => null,
+                'created_by' => $request->user()?->id,
+                'note' => "نقل إلى {$toBranch->name}: {$validated['transfer_note']}",
+            ]);
+
+            $outMovement->update([
+                'reference_id' => $outMovement->id,
+            ]);
+
+            InventoryMovement::create([
+                'branch_id' => $toBranch->id,
+                'book_id' => $book->id,
+                'movement_type' => InventoryMovement::TYPE_TRANSFER_IN,
+                'quantity_change' => $quantity,
+                'reference_type' => 'branch_transfer',
+                'reference_id' => $outMovement->id,
+                'created_by' => $request->user()?->id,
+                'note' => "نقل من {$fromBranch->name}: {$validated['transfer_note']}",
+            ]);
+        });
+
+        return redirect()
+            ->route('inventory.index', ['branch_id' => $validated['from_branch_id']])
+            ->with('success', 'تم نقل المخزون بين الفرعين بنجاح.');
     }
 
     public function saveReorderLevel(Request $request): RedirectResponse

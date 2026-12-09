@@ -12,6 +12,8 @@ class InventoryMovement extends Model
     public const TYPE_SALE = 'sale';
     public const TYPE_RETURN = 'return';
     public const TYPE_ADJUSTMENT = 'adjustment';
+    public const TYPE_TRANSFER_OUT = 'transfer_out';
+    public const TYPE_TRANSFER_IN = 'transfer_in';
 
     protected $fillable = [
         'branch_id',

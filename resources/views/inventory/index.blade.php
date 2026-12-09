@@ -172,6 +172,8 @@
             'sale' => 'بيع',
             'return' => 'إرجاع',
             'adjustment' => 'تسوية مخزون',
+            'transfer_out' => 'نقل إلى فرع آخر',
+            'transfer_in' => 'استلام من فرع آخر',
         ];
     @endphp
 
@@ -291,6 +293,98 @@
                     <button class="button" type="submit">حفظ الحركة</button>
                 </form>
             </section>
+
+            @if ($isAdmin && $branches->count() > 1)
+                <section class="card">
+                    <h2>نقل كتاب بين الفروع</h2>
+
+                    <p class="muted">
+                        سيُخصم العدد من الفرع المصدر ويُضاف إلى الفرع المستقبِل، مع تسجيل الحركتين.
+                    </p>
+
+                    <form method="POST" action="{{ route('inventory.transfers.store') }}">
+                        @csrf
+
+                        <div class="grid">
+                            <div class="field">
+                                <label for="from_branch_id">الفرع المصدر</label>
+                                <select id="from_branch_id" name="from_branch_id" required>
+                                    <option value="">اختر الفرع المصدر</option>
+                                    @foreach ($branches as $branch)
+                                        <option
+                                            value="{{ $branch->id }}"
+                                            @selected((string) old('from_branch_id', $selectedBranch->id) === (string) $branch->id)
+                                        >
+                                            {{ $branch->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('from_branch_id') <p class="error">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div class="field">
+                                <label for="to_branch_id">الفرع المستقبِل</label>
+                                <select id="to_branch_id" name="to_branch_id" required>
+                                    <option value="">اختر الفرع المستقبِل</option>
+                                    @foreach ($branches as $branch)
+                                        <option
+                                            value="{{ $branch->id }}"
+                                            @selected((string) old('to_branch_id') === (string) $branch->id)
+                                        >
+                                            {{ $branch->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('to_branch_id') <p class="error">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div class="field">
+                                <label for="transfer_book_id">الكتاب</label>
+                                <select id="transfer_book_id" name="transfer_book_id" required>
+                                    <option value="">اختر كتابًا</option>
+                                    @foreach ($availableBooks as $bookOption)
+                                        <option
+                                            value="{{ $bookOption->id }}"
+                                            @selected((string) old('transfer_book_id') === (string) $bookOption->id)
+                                        >
+                                            {{ $bookOption->title }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('transfer_book_id') <p class="error">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div class="field">
+                                <label for="transfer_quantity">الكمية</label>
+                                <input
+                                    id="transfer_quantity"
+                                    name="transfer_quantity"
+                                    type="number"
+                                    min="1"
+                                    max="1000000"
+                                    step="1"
+                                    value="{{ old('transfer_quantity') }}"
+                                    required
+                                >
+                                @error('transfer_quantity') <p class="error">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div class="field full">
+                                <label for="transfer_note">سبب النقل</label>
+                                <textarea
+                                    id="transfer_note"
+                                    name="transfer_note"
+                                    maxlength="1000"
+                                    required
+                                >{{ old('transfer_note') }}</textarea>
+                                @error('transfer_note') <p class="error">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+
+                        <button class="button" type="submit">تنفيذ النقل</button>
+                    </form>
+                </section>
+            @endif
 
             <section class="card">
                 <h2>تحديد حد إعادة الطلب - {{ $selectedBranch->name }}</h2>

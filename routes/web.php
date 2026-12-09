@@ -95,6 +95,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/inventory/movements', [InventoryController::class, 'store'])
             ->name('inventory.movements.store');
 
+        Route::post('/inventory/transfers', [InventoryController::class, 'transfer'])
+            ->name('inventory.transfers.store');
+
         Route::post('/inventory/reorder-levels', [InventoryController::class, 'saveReorderLevel'])
             ->name('inventory.reorder-levels.store');
 
