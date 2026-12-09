@@ -80,8 +80,12 @@
         .actions form { margin: 0; }
         .empty { padding: 25px; text-align: center; color: #718096; }
         .pagination { padding: 15px; }
+        .filters { display: grid; grid-template-columns: 2fr repeat(3, minmax(140px, 1fr)) auto auto; gap: 10px; padding: 16px; border-bottom: 1px solid #e7ecf2; }
+        .filters input, .filters select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #ccd4e0; border-radius: 8px; background: #fff; color: #172033; font: inherit; }
+        .results { padding: 10px 16px; color: #718096; font-size: 13px; }
         @media (max-width: 600px) {
             .header { align-items: flex-start; flex-direction: column; }
+            .filters { grid-template-columns: 1fr 1fr; }
         }
     </style>
 </head>
@@ -108,6 +112,30 @@
     @endif
 
     <section class="card">
+        <form class="filters" method="GET" action="{{ route('users.index') }}">
+            <input type="search" name="search" value="{{ $search }}" placeholder="ابحث بالاسم أو البريد الإلكتروني">
+            <select name="role" aria-label="تصفية حسب الدور">
+                <option value="">كل الأدوار</option>
+                <option value="admin" @selected(($filters['role'] ?? '') === 'admin')>مدير النظام</option>
+                <option value="staff" @selected(($filters['role'] ?? '') === 'staff')>موظف</option>
+            </select>
+            <select name="branch_id" aria-label="تصفية حسب الفرع">
+                <option value="">كل الفروع</option>
+                @foreach ($branches as $branch)
+                    <option value="{{ $branch->id }}" @selected((string) ($filters['branch_id'] ?? '') === (string) $branch->id)>
+                        {{ $branch->name }}
+                    </option>
+                @endforeach
+            </select>
+            <select name="status" aria-label="تصفية حسب الحالة">
+                <option value="">كل الحالات</option>
+                <option value="active" @selected(($filters['status'] ?? '') === 'active')>نشط</option>
+                <option value="inactive" @selected(($filters['status'] ?? '') === 'inactive')>موقوف</option>
+            </select>
+            <button class="button" type="submit">تصفية</button>
+            <a class="button secondary" href="{{ route('users.index') }}">مسح</a>
+        </form>
+        <div class="results">عدد النتائج في هذه الصفحة: {{ $users->count() }} من إجمالي {{ $users->total() }}</div>
         <div class="table-wrap">
             <table>
                 <thead>
@@ -171,7 +199,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="empty">لا يوجد مستخدمون.</td>
+                            <td colspan="7" class="empty">لا يوجد مستخدمون يطابقون الفلاتر المحددة.</td>
                         </tr>
                     @endforelse
                 </tbody>

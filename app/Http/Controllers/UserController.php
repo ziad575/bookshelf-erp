@@ -12,13 +12,40 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $users = User::with('branch')
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+            'role' => ['nullable', Rule::in(['admin', 'staff'])],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+        ]);
+
+        $search = trim($filters['search'] ?? '');
+
+        $users = User::query()
+            ->with('branch')
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($userQuery) use ($search) {
+                    $userQuery
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                });
+            })
+            ->when(isset($filters['role']), fn ($query) => $query->where('role', $filters['role']))
+            ->when(isset($filters['branch_id']), fn ($query) => $query->where('branch_id', $filters['branch_id']))
+            ->when(isset($filters['status']), fn ($query) => $query->where('is_active', $filters['status'] === 'active'))
             ->orderBy('name')
             ->paginate(15);
 
-        return view('users.index', compact('users'));
+        $users->withQueryString();
+
+        return view('users.index', [
+            'users' => $users,
+            'branches' => Branch::query()->orderBy('name')->get(),
+            'filters' => $filters,
+            'search' => $search,
+        ]);
     }
 
     public function create(): View
@@ -43,7 +70,7 @@ class UserController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $user = new User();
+        $user = new User;
         $user->name = $validated['name'];
         $user->email = $validated['email'];
         $user->password = Hash::make($validated['password']);
@@ -110,7 +137,7 @@ class UserController extends Controller
         $user->name = $validated['name'];
         $user->email = $validated['email'];
 
-        if (!empty($validated['password'])) {
+        if (! empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
         }
 
@@ -142,7 +169,7 @@ class UserController extends Controller
                 ->with('error', 'لا يمكن إيقاف آخر مدير نشط.');
         }
 
-        $user->is_active = !$user->is_active;
+        $user->is_active = ! $user->is_active;
         $user->save();
 
         $message = $user->is_active
