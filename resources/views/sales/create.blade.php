@@ -72,6 +72,7 @@
             border-bottom: 1px solid #e7ecf2;
         }
         .item-row:first-of-type { padding-top: 0; }
+        .book-search { margin-bottom: 8px; }
         .item-total { min-height: 42px; display: flex; align-items: center; font-weight: bold; }
         .totals {
             max-width: 360px;
@@ -188,11 +189,13 @@
                     <div class="item-row">
                         <div class="book-field">
                             <label>الكتاب *</label>
+                            <input type="search" class="book-search" placeholder="ابحث باسم الكتاب أو ISBN" autocomplete="off" aria-label="ابحث باسم الكتاب أو ISBN">
                             <select name="items[{{ $index }}][book_id]" class="book-select" required>
                                 <option value="" data-price="0">اختر كتابًا</option>
                                 @foreach ($books as $book)
                                     <option value="{{ $book->id }}"
                                             data-price="{{ $book->selling_price_fils }}"
+                                            data-search="{{ $book->title }} {{ $book->isbn }}"
                                             @selected(($oldItem['book_id'] ?? '') == $book->id)>
                                         {{ $book->title }} — {{ number_format($book->selling_price_fils / 1000, 3) }} د.أ
                                     </option>
@@ -246,10 +249,12 @@
     <div class="item-row">
         <div class="book-field">
             <label>الكتاب *</label>
+            <input type="search" class="book-search" placeholder="ابحث باسم الكتاب أو ISBN" autocomplete="off" aria-label="ابحث باسم الكتاب أو ISBN">
             <select class="book-select" required>
                 <option value="" data-price="0">اختر كتابًا</option>
                 @foreach ($books as $book)
-                    <option value="{{ $book->id }}" data-price="{{ $book->selling_price_fils }}">
+                    <option value="{{ $book->id }}" data-price="{{ $book->selling_price_fils }}"
+                            data-search="{{ $book->title }} {{ $book->isbn }}">
                         {{ $book->title }} — {{ number_format($book->selling_price_fils / 1000, 3) }} د.أ
                     </option>
                 @endforeach
@@ -277,6 +282,17 @@
 
     function formatDinars(fils) {
         return (fils / 1000).toFixed(3) + ' د.أ';
+    }
+
+    function filterBooks(searchInput) {
+        const row = searchInput.closest('.item-row');
+        const bookSelect = row.querySelector('.book-select');
+        const searchTerm = searchInput.value.trim().toLocaleLowerCase();
+
+        Array.from(bookSelect.options).forEach((option) => {
+            const matchesSearch = (option.dataset.search || '').toLocaleLowerCase().includes(searchTerm);
+            option.hidden = option.value !== '' && option.value !== bookSelect.value && !matchesSearch;
+        });
     }
 
     function updateTotals() {
@@ -315,6 +331,20 @@
 
     itemsContainer.addEventListener('input', updateTotals);
     itemsContainer.addEventListener('change', updateTotals);
+
+    itemsContainer.addEventListener('input', (event) => {
+        if (event.target.classList.contains('book-search')) {
+            filterBooks(event.target);
+        }
+    });
+
+    itemsContainer.addEventListener('change', (event) => {
+        if (event.target.classList.contains('book-select')) {
+            const searchInput = event.target.closest('.item-row').querySelector('.book-search');
+            searchInput.value = '';
+            filterBooks(searchInput);
+        }
+    });
 
     itemsContainer.addEventListener('click', (event) => {
         if (event.target.classList.contains('remove-item')) {
