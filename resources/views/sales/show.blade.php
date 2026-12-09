@@ -77,10 +77,13 @@
             .card { padding: 16px; }
         }
         @media print {
-            body { padding: 0; background: #fff; }
+            @page { margin: 12mm; }
+            body { padding: 0; background: #fff; color: #000; }
             .container { max-width: none; }
-            .card { box-shadow: none; }
+            .card { box-shadow: none; break-inside: avoid; }
             .actions { display: none; }
+            .table-wrap { overflow: visible; }
+            table { min-width: 0; }
         }
     </style>
 </head>
@@ -91,12 +94,12 @@
             <h1>فاتورة بيع</h1>
             <div class="muted">{{ $sale->sale_number }}</div>
         </div>
-@if ($sale->status === 'completed')
-    <a class="button secondary" href="{{ route('sales-returns.create', $sale) }}">
-        تسجيل مرتجع
-    </a>
-@endif
         <div class="actions">
+            @if ($sale->status === 'completed')
+                <a class="button secondary" href="{{ route('sales-returns.create', $sale) }}">
+                    تسجيل مرتجع
+                </a>
+            @endif
             <button class="button" type="button" onclick="window.print()">طباعة الفاتورة</button>
             <a class="button secondary" href="{{ route('sales.index') }}">العودة إلى المبيعات</a>
         </div>
