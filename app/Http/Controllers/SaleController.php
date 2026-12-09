@@ -15,19 +15,48 @@ use Illuminate\View\View;
 
 class SaleController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'from_date' => ['nullable', 'date'],
+            'to_date' => ['nullable', 'date', 'after_or_equal:from_date'],
+        ]);
+
+        $user = $request->user();
+        $isAdmin = $user->role === 'admin';
         $salesQuery = Sale::with('branch');
 
-        if (auth()->user()->role === 'staff') {
-            $salesQuery->where('branch_id', auth()->user()->branch_id ?? 0);
+        if (! $isAdmin) {
+            $salesQuery->where('branch_id', $user->branch_id ?? 0);
+        } elseif (! empty($filters['branch_id'])) {
+            $salesQuery->where('branch_id', $filters['branch_id']);
         }
+
+        $search = trim($filters['search'] ?? '');
+
+        $salesQuery
+            ->when($search !== '', fn ($query) => $query->where('sale_number', 'like', "%{$search}%"))
+            ->when(! empty($filters['from_date']), fn ($query) => $query->whereDate('sold_at', '>=', $filters['from_date']))
+            ->when(! empty($filters['to_date']), fn ($query) => $query->whereDate('sold_at', '<=', $filters['to_date']));
 
         $sales = $salesQuery
             ->latest('sold_at')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('sales.index', compact('sales'));
+        $branches = $isAdmin
+            ? Branch::query()->orderBy('name')->get()
+            : collect();
+
+        return view('sales.index', [
+            'sales' => $sales,
+            'branches' => $branches,
+            'isAdmin' => $isAdmin,
+            'filters' => $filters,
+            'search' => $search,
+        ]);
     }
 
     public function create(): View

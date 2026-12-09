@@ -31,6 +31,27 @@
             overflow: hidden;
         }
         .toolbar { padding: 16px; border-bottom: 1px solid #e7ecf2; }
+        .filter-form {
+            display: grid;
+            grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(140px, 1fr)) auto;
+            align-items: end;
+            gap: 12px;
+            padding: 16px;
+            border-bottom: 1px solid #e7ecf2;
+        }
+        .filter-form.staff { grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(140px, 1fr)) auto; }
+        .filter-form label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+        .filter-form input, .filter-form select {
+            width: 100%;
+            min-height: 40px;
+            padding: 8px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            background: #fff;
+            color: #172033;
+            font: inherit;
+        }
+        .filter-actions { display: flex; gap: 8px; }
         .button {
             display: inline-block;
             padding: 10px 16px;
@@ -77,6 +98,10 @@
             .header { align-items: flex-start; flex-direction: column; }
             h1 { font-size: 24px; }
         }
+        @media (max-width: 850px) {
+            .filter-form, .filter-form.staff { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .filter-search, .filter-actions { grid-column: 1 / -1; }
+        }
     </style>
 </head>
 <body>
@@ -98,6 +123,45 @@
     @endif
 
     <section class="card">
+        <form method="GET" action="{{ route('sales.index') }}" class="filter-form {{ $isAdmin ? 'admin' : 'staff' }}">
+            <div class="filter-search">
+                <label for="search">ابحث برقم البيع</label>
+                <input id="search" name="search" type="search" value="{{ $search }}"
+                       placeholder="مثال: SALE-20261209">
+            </div>
+
+            @if ($isAdmin)
+                <div>
+                    <label for="branch_id">الفرع</label>
+                    <select id="branch_id" name="branch_id">
+                        <option value="">كل الفروع</option>
+                        @foreach ($branches as $branch)
+                            <option value="{{ $branch->id }}" @selected(($filters['branch_id'] ?? '') == $branch->id)>
+                                {{ $branch->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+
+            <div>
+                <label for="from_date">من تاريخ</label>
+                <input id="from_date" name="from_date" type="date" value="{{ $filters['from_date'] ?? '' }}">
+            </div>
+
+            <div>
+                <label for="to_date">إلى تاريخ</label>
+                <input id="to_date" name="to_date" type="date" value="{{ $filters['to_date'] ?? '' }}">
+            </div>
+
+            <div class="filter-actions">
+                <button class="button" type="submit">تصفية</button>
+                @if (request()->hasAny(['search', 'branch_id', 'from_date', 'to_date']))
+                    <a class="button secondary" href="{{ route('sales.index') }}">مسح</a>
+                @endif
+            </div>
+        </form>
+
         <div class="table-wrap">
             <table>
                 <thead>
