@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المخزون | BookShelf ERP</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: #f3f5f8;
+            color: #172033;
+            font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+        }
+
+        .container {
+            width: min(1180px, calc(100% - 32px));
+            margin: 36px auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: end;
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        h1 { margin: 0 0 8px; font-size: 29px; }
+        h2 { margin: 0 0 16px; font-size: 19px; }
+        .subtitle { margin: 0; color: #657089; }
+
+        .card {
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #fff;
+            border: 1px solid #e1e6ee;
+            border-radius: 14px;
+            box-shadow: 0 8px 24px rgb(23 32 51 / 5%);
+        }
+
+        .success {
+            margin-bottom: 18px;
+            padding: 12px 15px;
+            border: 1px solid #9bd4ad;
+            border-radius: 8px;
+            background: #effaf2;
+            color: #176b32;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 15px;
+        }
+
+        .field { margin-bottom: 15px; }
+        .field.full { grid-column: 1 / -1; }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: 600;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            min-height: 42px;
+            padding: 9px 11px;
+            border: 1px solid #ccd4e0;
+            border-radius: 8px;
+            background: #fff;
+            color: #172033;
+            font: inherit;
+        }
+
+        textarea {
+            min-height: 75px;
+            resize: vertical;
+        }
+
+        .button {
+            display: inline-block;
+            padding: 10px 15px;
+            border: 0;
+            border-radius: 8px;
+            background: #2449a3;
+            color: #fff;
+            font: inherit;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .button.secondary {
+            background: #edf1f7;
+            color: #26344d;
+        }
+
+        .toolbar {
+            display: flex;
+            align-items: end;
+            gap: 12px;
+        }
+
+        .toolbar .field {
+            width: min(360px, 100%);
+            margin: 0;
+        }
+
+        .error {
+            margin: 6px 0 0;
+            color: #b42318;
+            font-size: 13px;
+        }
+
+        .table-wrap { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: right;
+        }
+
+        th, td {
+            padding: 13px 15px;
+            border-bottom: 1px solid #edf0f4;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f8f9fb;
+            color: #566177;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .muted { color: #778197; font-size: 12px; }
+        .balance { font-weight: 700; }
+        .increase { color: #176b32; font-weight: 700; }
+        .decrease { color: #b42318; font-weight: 700; }
+        .low-stock { color: #b42318; font-weight: 700; }
+        .normal-stock { color: #176b32; font-weight: 700; }
+        .empty { padding: 20px 0; color: #657089; }
+
+        .pagination {
+            display: flex;
+            justify-content: space-between;
+            padding-top: 16px;
+        }
+
+        .pagination a {
+            color: #2449a3;
+            text-decoration: none;
+        }
+
+        @media (max-width: 760px) {
+            .header { display: block; }
+            .grid { grid-template-columns: 1fr; }
+            .field.full { grid-column: auto; }
+            .toolbar { align-items: stretch; flex-direction: column; }
+            .toolbar .field { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    @php
+        $movementLabels = [
+            'opening' => 'رصيد افتتاحي',
+            'purchase_receipt' => 'استلام توريد',
+            'sale' => 'بيع',
+            'return' => 'إرجاع',
+            'adjustment' => 'تسوية مخزون',
+        ];
+    @endphp
+
+    <main class="container">
+        <header class="header">
+            <div>
+                <h1>إدارة المخزون</h1>
+                <p class="subtitle">الأرصدة والتنبيهات محسوبة من سجل الحركات وحدود إعادة الطلب.</p>
+            </div>
+
+            <a class="button secondary" href="{{ route('books.index') }}">العودة إلى فهرس الكتب</a>
+        </header>
+
+        @if (session('success'))
+            <div class="success">{{ session('success') }}</div>
+        @endif
+
+        <section class="card">
+            <h2>عرض مخزون فرع</h2>
+
+            @if ($branches->isEmpty())
+                <p class="empty">لا توجد فروع نشطة. أضف فرعًا أولًا.</p>
+            @else
+                <form class="toolbar" method="GET" action="{{ route('inventory.index') }}">
+                    <div class="field">
+                        <label for="branch_filter">الفرع</label>
+                        <select id="branch_filter" name="branch_id" required>
+                            @foreach ($branches as $branch)
+                                <option
+                                    value="{{ $branch->id }}"
+                                    @selected($selectedBranch && $selectedBranch->id === $branch->id)
+                                >
+                                    {{ $branch->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <button class="button" type="submit">عرض المخزون</button>
+                </form>
+            @endif
+        </section>
+
+        @if ($selectedBranch)
+            <section class="card">
+                <h2>تسجيل رصيد أو تسوية - {{ $selectedBranch->name }}</h2>
+
+                <form method="POST" action="{{ route('inventory.movements.store') }}">
+                    @csrf
+                    <input type="hidden" name="branch_id" value="{{ $selectedBranch->id }}">
+
+                    <div class="grid">
+                        <div class="field">
+                            <label for="book_id">الكتاب</label>
+                            <select id="book_id" name="book_id" required>
+                                <option value="">اختر كتابًا</option>
+                                @foreach ($availableBooks as $bookOption)
+                                    <option
+                                        value="{{ $bookOption->id }}"
+                                        @selected((string) old('book_id') === (string) $bookOption->id)
+                                    >
+                                        {{ $bookOption->title }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('book_id') <p class="error">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="field">
+                            <label for="movement_type">نوع الحركة</label>
+                            <select id="movement_type" name="movement_type" required>
+                                <option value="opening" @selected(old('movement_type') === 'opening')>
+                                    رصيد افتتاحي
+                                </option>
+                                <option value="adjustment" @selected(old('movement_type') === 'adjustment')>
+                                    تسوية مخزون
+                                </option>
+                            </select>
+                            @error('movement_type') <p class="error">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="field">
+                            <label for="direction">اتجاه الحركة</label>
+                            <select id="direction" name="direction" required>
+                                <option value="add" @selected(old('direction') === 'add')>
+                                    إضافة إلى المخزون
+                                </option>
+                                <option value="remove" @selected(old('direction') === 'remove')>
+                                    سحب من المخزون
+                                </option>
+                            </select>
+                            @error('direction') <p class="error">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="field">
+                            <label for="quantity">الكمية</label>
+                            <input
+                                id="quantity"
+                                name="quantity"
+                                type="number"
+                                min="1"
+                                max="1000000"
+                                step="1"
+                                value="{{ old('quantity') }}"
+                                required
+                            >
+                            @error('quantity') <p class="error">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="field full">
+                            <label for="note">سبب الحركة</label>
+                            <textarea id="note" name="note" maxlength="1000" required>{{ old('note') }}</textarea>
+                            @error('note') <p class="error">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+
+                    <button class="button" type="submit">حفظ الحركة</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <h2>تحديد حد إعادة الطلب - {{ $selectedBranch->name }}</h2>
+
+                <form method="POST" action="{{ route('inventory.reorder-levels.store') }}">
+                    @csrf
+                    <input type="hidden" name="branch_id" value="{{ $selectedBranch->id }}">
+
+                    <div class="grid">
+                        <div class="field">
+                            <label for="reorder_book_id">الكتاب</label>
+                            <select id="reorder_book_id" name="book_id" required>
+                                <option value="">اختر كتابًا</option>
+                                @foreach ($availableBooks as $bookOption)
+                                    <option
+                                        value="{{ $bookOption->id }}"
+                                        @selected((string) old('book_id') === (string) $bookOption->id)
+                                    >
+                                        {{ $bookOption->title }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('book_id') <p class="error">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="field">
+                            <label for="minimum_quantity">نبّهني عند هذا الرصيد أو أقل</label>
+                            <input
+                                id="minimum_quantity"
+                                name="minimum_quantity"
+                                type="number"
+                                min="1"
+                                max="1000000"
+                                step="1"
+                                value="{{ old('minimum_quantity') }}"
+                                required
+                            >
+                            @error('minimum_quantity') <p class="error">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+
+                    <button class="button" type="submit">حفظ حد إعادة الطلب</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <h2>الأرصدة الحالية - {{ $selectedBranch->name }}</h2>
+
+                @if ($books->isEmpty())
+                    <p class="empty">لا توجد كتب نشطة لعرضها.</p>
+                @else
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>الكتاب</th>
+                                    <th>ISBN</th>
+                                    <th>الرصيد</th>
+                                    <th>حد إعادة الطلب</th>
+                                    <th>الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($books as $book)
+                                    @php
+                                        $stock = (int) ($book->stock_on_hand ?? 0);
+                                        $minimum = $book->reorderLevels->first()?->minimum_quantity;
+                                        $isLow = $minimum !== null && $stock <= $minimum;
+                                    @endphp
+                                    <tr>
+                                        <td>{{ $book->title }}</td>
+                                        <td>{{ $book->isbn ?: 'غير مسجل' }}</td>
+                                        <td class="balance">{{ $stock }} نسخة</td>
+                                        <td>{{ $minimum ?? 'غير محدد' }}</td>
+                                        <td>
+                                            @if ($minimum === null)
+                                                <span class="muted">لم يُحدد الحد</span>
+                                            @elseif ($isLow)
+                                                <span class="low-stock">مخزون منخفض</span>
+                                            @else
+                                                <span class="normal-stock">طبيعي</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if ($books->hasPages())
+                        <nav class="pagination" aria-label="صفحات المخزون">
+                            @if ($books->onFirstPage())
+                                <span class="muted">السابق</span>
+                            @else
+                                <a href="{{ $books->previousPageUrl() }}">السابق</a>
+                            @endif
+
+                            <span>صفحة {{ $books->currentPage() }} من {{ $books->lastPage() }}</span>
+
+                            @if ($books->hasMorePages())
+                                <a href="{{ $books->nextPageUrl() }}">التالي</a>
+                            @else
+                                <span class="muted">التالي</span>
+                            @endif
+                        </nav>
+                    @endif
+                @endif
+            </section>
+
+            <section class="card">
+                <h2>سجل الحركات - {{ $selectedBranch->name }}</h2>
+
+                @if ($movements->isEmpty())
+                    <p class="empty">لا توجد حركات مسجلة لهذا الفرع حتى الآن.</p>
+                @else
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>التاريخ والوقت</th>
+                                    <th>الكتاب</th>
+                                    <th>نوع الحركة</th>
+                                    <th>التغيير</th>
+                                    <th>السبب</th>
+                                    <th>المستخدم</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($movements as $movement)
+                                    <tr>
+                                        <td>{{ $movement->created_at->format('Y-m-d H:i') }}</td>
+                                        <td>{{ $movement->book?->title ?? 'كتاب محذوف' }}</td>
+                                        <td>{{ $movementLabels[$movement->movement_type] ?? $movement->movement_type }}</td>
+                                        <td class="{{ $movement->quantity_change > 0 ? 'increase' : 'decrease' }}">
+                                            {{ sprintf('%+d', $movement->quantity_change) }} نسخة
+                                        </td>
+                                        <td>{{ $movement->note }}</td>
+                                        <td>{{ $movement->createdBy?->name ?? 'غير مسجل' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if ($movements->hasPages())
+                        <nav class="pagination" aria-label="صفحات سجل الحركات">
+                            @if ($movements->onFirstPage())
+                                <span class="muted">السابق</span>
+                            @else
+                                <a href="{{ $movements->previousPageUrl() }}">السابق</a>
+                            @endif
+
+                            <span>صفحة {{ $movements->currentPage() }} من {{ $movements->lastPage() }}</span>
+
+                            @if ($movements->hasMorePages())
+                                <a href="{{ $movements->nextPageUrl() }}">التالي</a>
+                            @else
+                                <span class="muted">التالي</span>
+                            @endif
+                        </nav>
+                    @endif
+                @endif
+            </section>
+        @endif
+    </main>
+</body>
+</html>

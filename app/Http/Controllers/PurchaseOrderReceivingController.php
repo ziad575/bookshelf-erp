@@ -1,0 +1,201 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\InventoryMovement;
+use App\Models\PurchaseOrder;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class PurchaseOrderReceivingController extends Controller
+{
+    public function show(PurchaseOrder $purchaseOrder): View
+    {
+        $purchaseOrder->load([
+            'supplier',
+            'branch',
+            'items.book',
+        ]);
+
+        return view('purchase-orders.receiving', [
+            'purchaseOrder' => $purchaseOrder,
+        ]);
+    }
+
+    public function receive(
+        Request $request,
+        PurchaseOrder $purchaseOrder
+    ): RedirectResponse {
+        $purchaseOrder->load('items');
+
+        if ($purchaseOrder->items->isEmpty()) {
+            throw ValidationException::withMessages([
+                'received_quantities' => 'لا يحتوي الطلب على بنود للاستلام.',
+            ]);
+        }
+
+        $allowedItemIds = $purchaseOrder->items
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->implode(',');
+
+        $rules = [
+            'received_quantities' => [
+                'required',
+                'array:' . $allowedItemIds,
+            ],
+            'receipt_note' => [
+                'required',
+                'string',
+                'max:1000',
+            ],
+        ];
+
+        $messages = [
+            'receipt_note.required' => 'اكتب ملاحظة عن عملية الاستلام.',
+        ];
+
+        foreach ($purchaseOrder->items as $item) {
+            $remaining = max(
+                0,
+                (int) $item->quantity_ordered - (int) $item->quantity_received
+            );
+
+            $rules['received_quantities.' . $item->id] = [
+                'required',
+                'integer',
+                'min:0',
+                'max:' . $remaining,
+            ];
+
+            $messages['received_quantities.' . $item->id . '.max'] =
+                "الكمية المستلمة تتجاوز المتبقي للكتاب {$item->book_id}.";
+        }
+
+        $validated = $request->validate($rules, $messages);
+
+        $fullyReceived = DB::transaction(function () use (
+            $validated,
+            $purchaseOrder,
+            $request
+        ): bool {
+            $order = PurchaseOrder::query()
+                ->lockForUpdate()
+                ->findOrFail($purchaseOrder->id);
+
+            if ($order->status !== PurchaseOrder::STATUS_APPROVED) {
+                throw ValidationException::withMessages([
+                    'order' => 'يمكن استلام الطلب المعتمد فقط.',
+                ]);
+            }
+
+            $items = $order->items()
+                ->lockForUpdate()
+                ->get();
+
+            $totalReceivedNow = 0;
+
+            foreach ($items as $item) {
+                $quantity = (int) $validated['received_quantities'][$item->id];
+                $remaining = (int) $item->quantity_ordered
+                    - (int) $item->quantity_received;
+
+                if ($quantity > $remaining) {
+                    throw ValidationException::withMessages([
+                        'received_quantities.' . $item->id =>
+                            "المتبقي من هذا الكتاب هو {$remaining} فقط.",
+                    ]);
+                }
+
+                $totalReceivedNow += $quantity;
+            }
+
+            if ($totalReceivedNow < 1) {
+                throw ValidationException::withMessages([
+                    'received_quantities' => 'أدخل كمية واحدة على الأقل للاستلام.',
+                ]);
+            }
+
+            foreach ($items as $item) {
+                $quantity = (int) $validated['received_quantities'][$item->id];
+
+                if ($quantity === 0) {
+                    continue;
+                }
+
+                $item->quantity_received =
+                    (int) $item->quantity_received + $quantity;
+                $item->save();
+
+                InventoryMovement::create([
+                    'branch_id' => $order->branch_id,
+                    'book_id' => $item->book_id,
+                    'movement_type' => InventoryMovement::TYPE_RECEIPT,
+                    'quantity_change' => $quantity,
+                    'reference_type' => 'purchase_order',
+                    'reference_id' => $order->id,
+                    'created_by' => $request->user()?->id,
+                    'note' => $validated['receipt_note'],
+                ]);
+            }
+
+            $allItemsReceived = ! $order->items()
+                ->whereColumn('quantity_received', '<', 'quantity_ordered')
+                ->exists();
+
+            if ($allItemsReceived) {
+                $order->update([
+                    'status' => PurchaseOrder::STATUS_RECEIVED,
+                    'received_at' => now(),
+                ]);
+            }
+
+            return $allItemsReceived;
+        });
+
+        $message = $fullyReceived
+            ? "اكتمل استلام الطلب {$purchaseOrder->order_number}."
+            : "سُجل الاستلام الجزئي للطلب {$purchaseOrder->order_number}.";
+
+        return redirect()
+            ->route('purchase-orders.receiving.show', $purchaseOrder)
+            ->with('success', $message);
+    }
+
+    public function close(PurchaseOrder $purchaseOrder): RedirectResponse
+    {
+        DB::transaction(function () use ($purchaseOrder): void {
+            $order = PurchaseOrder::query()
+                ->lockForUpdate()
+                ->findOrFail($purchaseOrder->id);
+
+            if ($order->status !== PurchaseOrder::STATUS_RECEIVED) {
+                throw ValidationException::withMessages([
+                    'order' => 'يمكن إغلاق الطلب بعد اكتمال استلامه فقط.',
+                ]);
+            }
+
+            $hasUnreceivedItems = $order->items()
+                ->whereColumn('quantity_received', '<', 'quantity_ordered')
+                ->exists();
+
+            if ($hasUnreceivedItems) {
+                throw ValidationException::withMessages([
+                    'order' => 'لا يمكن إغلاق طلب ما زالت له كميات غير مستلمة.',
+                ]);
+            }
+
+            $order->update([
+                'status' => PurchaseOrder::STATUS_CLOSED,
+                'closed_at' => now(),
+            ]);
+        });
+
+        return redirect()
+            ->route('purchase-orders.receiving.show', $purchaseOrder)
+            ->with('success', "تم إغلاق الطلب {$purchaseOrder->order_number}.");
+    }
+}

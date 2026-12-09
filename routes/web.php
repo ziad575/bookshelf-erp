@@ -1,0 +1,173 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BookController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\InventoryReportController;
+use App\Http\Controllers\InventoryReportExportController;
+use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\PurchaseOrderReceivingController;
+use App\Http\Controllers\PurchaseOrderReportController;
+use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SalesReportController;
+use App\Http\Controllers\SalesReportExportController;
+use App\Http\Controllers\SalesReturnController;
+use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\SupplierReportController;
+use App\Http\Controllers\UserController;
+use App\Http\Middleware\EnsureRole;
+use Illuminate\Support\Facades\Route;
+
+Route::redirect('/', '/dashboard');
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLoginForm'])
+        ->name('login');
+
+    Route::post('/login', [AuthController::class, 'login'])
+        ->name('login.store');
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/account/password', [PasswordController::class, 'edit'])
+        ->name('password.edit');
+
+    Route::put('/account/password', [PasswordController::class, 'update'])
+        ->name('password.update');
+
+    Route::middleware(EnsureRole::class . ':admin,staff')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index'])
+            ->name('dashboard');
+
+        Route::get('/books', [BookController::class, 'index'])
+            ->name('books.index');
+
+        Route::get('/inventory', [InventoryController::class, 'index'])
+            ->name('inventory.index');
+
+        Route::get('/reports/inventory', [InventoryReportController::class, 'index'])
+            ->name('reports.inventory');
+
+        Route::get('/reports/inventory/export', [InventoryReportExportController::class, 'export'])
+            ->name('reports.inventory.export');
+
+        Route::get('/sales', [SaleController::class, 'index'])
+            ->name('sales.index');
+
+        Route::get('/sales/create', [SaleController::class, 'create'])
+            ->name('sales.create');
+
+        Route::post('/sales', [SaleController::class, 'store'])
+            ->name('sales.store');
+
+        Route::get('/sales/{sale}/returns/create', [SalesReturnController::class, 'create'])
+            ->name('sales-returns.create');
+
+        Route::post('/sales/{sale}/returns', [SalesReturnController::class, 'store'])
+            ->name('sales-returns.store');
+
+        Route::get('/sales/{sale}', [SaleController::class, 'show'])
+            ->name('sales.show');
+    });
+
+    Route::middleware(EnsureRole::class . ':admin')->group(function () {
+        Route::get('/books/create', [BookController::class, 'create'])
+            ->name('books.create');
+
+        Route::post('/books', [BookController::class, 'store'])
+            ->name('books.store');
+
+        Route::get('/books/{book}/edit', [BookController::class, 'edit'])
+            ->name('books.edit');
+
+        Route::put('/books/{book}', [BookController::class, 'update'])
+            ->name('books.update');
+
+        Route::patch('/books/{book}/status', [BookController::class, 'toggleStatus'])
+            ->name('books.status');
+
+        Route::post('/inventory/movements', [InventoryController::class, 'store'])
+            ->name('inventory.movements.store');
+
+        Route::post('/inventory/reorder-levels', [InventoryController::class, 'saveReorderLevel'])
+            ->name('inventory.reorder-levels.store');
+
+        Route::get('/suppliers', [SupplierController::class, 'index'])
+            ->name('suppliers.index');
+
+        Route::post('/suppliers', [SupplierController::class, 'store'])
+            ->name('suppliers.store');
+
+        Route::patch('/suppliers/{supplier}/status', [SupplierController::class, 'toggleStatus'])
+            ->name('suppliers.status');
+
+        Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])
+            ->name('purchase-orders.index');
+
+        Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])
+            ->name('purchase-orders.store');
+
+        Route::get('/purchase-orders/{purchaseOrder}/print', [PurchaseOrderController::class, 'print'])
+            ->name('purchase-orders.print');
+
+        Route::patch('/purchase-orders/{purchaseOrder}/approve', [PurchaseOrderController::class, 'approve'])
+            ->name('purchase-orders.approve');
+
+        Route::get(
+            '/purchase-orders/{purchaseOrder:order_number}/receiving',
+            [PurchaseOrderReceivingController::class, 'show']
+        )->name('purchase-orders.receiving.show');
+
+        Route::post(
+            '/purchase-orders/{purchaseOrder:order_number}/receiving',
+            [PurchaseOrderReceivingController::class, 'receive']
+        )->name('purchase-orders.receiving.store');
+
+        Route::patch(
+            '/purchase-orders/{purchaseOrder:order_number}/close',
+            [PurchaseOrderReceivingController::class, 'close']
+        )->name('purchase-orders.close');
+
+        Route::get('/reports/sales', [SalesReportController::class, 'index'])
+            ->name('reports.sales');
+
+        Route::get('/reports/sales/export', [SalesReportExportController::class, 'export'])
+            ->name('reports.sales.export');
+
+        Route::get('/reports/purchase-orders', [PurchaseOrderReportController::class, 'index'])
+            ->name('reports.purchase-orders');
+
+        Route::get('/reports/purchase-orders/export', [PurchaseOrderReportController::class, 'export'])
+            ->name('reports.purchase-orders.export');
+
+        Route::get('/reports/suppliers', [SupplierReportController::class, 'index'])
+            ->name('reports.suppliers');
+
+        Route::get('/reports/suppliers/export', [SupplierReportController::class, 'export'])
+            ->name('reports.suppliers.export');
+
+        Route::get('/users', [UserController::class, 'index'])
+            ->name('users.index');
+
+        Route::get('/users/create', [UserController::class, 'create'])
+            ->name('users.create');
+
+        Route::post('/users', [UserController::class, 'store'])
+            ->name('users.store');
+
+        Route::get('/users/{user}/edit', [UserController::class, 'edit'])
+            ->name('users.edit');
+
+        Route::put('/users/{user}', [UserController::class, 'update'])
+            ->name('users.update');
+
+        Route::patch('/users/{user}/status', [UserController::class, 'toggleStatus'])
+            ->name('users.status');
+    });
+});

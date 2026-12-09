@@ -1,0 +1,251 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Branch;
+use App\Models\Book;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\Supplier;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class PurchaseOrderController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:draft,approved,received,closed'],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'suggested_book_id' => ['nullable', 'integer', 'exists:books,id'],
+            'suggested_quantity' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+        ]);
+
+        $search = trim($validated['search'] ?? '');
+        $status = $validated['status'] ?? '';
+
+        $branches = Branch::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        $books = Book::query()
+            ->where('is_active', true)
+            ->orderBy('title')
+            ->get(['id', 'title', 'isbn', 'cost_price_fils']);
+
+        $prefillBranchId = null;
+
+        if (isset($validated['branch_id'])
+            && $branches->contains('id', (int) $validated['branch_id'])) {
+            $prefillBranchId = (int) $validated['branch_id'];
+        }
+
+        $suggestedBook = isset($validated['suggested_book_id'])
+            ? $books->firstWhere('id', (int) $validated['suggested_book_id'])
+            : null;
+
+        $suggestedItem = null;
+
+        if ($suggestedBook && isset($validated['suggested_quantity'])) {
+            $suggestedItem = [
+                'book_id' => $suggestedBook->id,
+                'quantity_ordered' => (int) $validated['suggested_quantity'],
+                'unit_cost_jod' => number_format(
+                    $suggestedBook->cost_price_fils / 1000,
+                    3,
+                    '.',
+                    ''
+                ),
+            ];
+        }
+
+        $purchaseOrders = PurchaseOrder::query()
+            ->with(['supplier', 'branch', 'items.book'])
+            ->withCount('items')
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($orderQuery) use ($search) {
+                    $orderQuery
+                        ->where('order_number', 'like', "%{$search}%")
+                        ->orWhereHas('supplier', function ($supplierQuery) use ($search) {
+                            $supplierQuery->where('name', 'like', "%{$search}%");
+                        });
+                });
+            })
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('purchase-orders.index', [
+            'purchaseOrders' => $purchaseOrders,
+            'suppliers' => Supplier::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(),
+            'branches' => $branches,
+            'books' => $books,
+            'search' => $search,
+            'status' => $status,
+            'prefillBranchId' => $prefillBranchId,
+            'suggestedItem' => $suggestedItem,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(
+            [
+                'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
+                'branch_id' => ['required', 'integer', 'exists:branches,id'],
+                'ordered_at' => ['required', 'date'],
+                'expected_at' => ['nullable', 'date', 'after_or_equal:ordered_at'],
+                'notes' => ['nullable', 'string', 'max:2000'],
+                'items' => ['required', 'array', 'min:1', 'max:50'],
+                'items.*' => ['required', 'array:book_id,quantity_ordered,unit_cost_jod'],
+                'items.*.book_id' => ['required', 'integer', 'distinct', 'exists:books,id'],
+                'items.*.quantity_ordered' => ['required', 'integer', 'min:1', 'max:1000000'],
+                'items.*.unit_cost_jod' => [
+                    'required',
+                    'decimal:0,3',
+                    'min:0',
+                    'max:999999.999',
+                ],
+            ],
+            [
+                'supplier_id.required' => 'اختر المورد.',
+                'branch_id.required' => 'اختر الفرع المستلم.',
+                'ordered_at.required' => 'حدد تاريخ الطلب.',
+                'expected_at.after_or_equal' => 'تاريخ الوصول المتوقع يجب ألا يسبق تاريخ الطلب.',
+                'items.required' => 'أضف كتابًا واحدًا على الأقل إلى الطلب.',
+                'items.min' => 'أضف كتابًا واحدًا على الأقل إلى الطلب.',
+                'items.*.book_id.required' => 'اختر كتابًا لكل بند.',
+                'items.*.book_id.distinct' => 'لا تكرر الكتاب في أكثر من بند.',
+                'items.*.quantity_ordered.required' => 'أدخل الكمية المطلوبة.',
+                'items.*.quantity_ordered.min' => 'يجب أن تكون الكمية واحدًا على الأقل.',
+                'items.*.unit_cost_jod.required' => 'أدخل تكلفة الوحدة.',
+            ]
+        );
+
+        $purchaseOrder = DB::transaction(function () use ($validated): PurchaseOrder {
+            $supplier = Supplier::query()
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->find($validated['supplier_id']);
+
+            if (! $supplier) {
+                throw ValidationException::withMessages([
+                    'supplier_id' => 'المورد المحدد غير نشط أو غير موجود.',
+                ]);
+            }
+
+            $branch = Branch::query()
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->find($validated['branch_id']);
+
+            if (! $branch) {
+                throw ValidationException::withMessages([
+                    'branch_id' => 'الفرع المحدد غير نشط أو غير موجود.',
+                ]);
+            }
+
+            $purchaseOrder = PurchaseOrder::create([
+                'order_number' => 'TMP-' . Str::upper(Str::random(24)),
+                'supplier_id' => $supplier->id,
+                'branch_id' => $branch->id,
+                'status' => PurchaseOrder::STATUS_DRAFT,
+                'ordered_at' => $validated['ordered_at'],
+                'expected_at' => $validated['expected_at'] ?? null,
+                'created_by' => auth()->id(),
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            $purchaseOrder->update([
+                'order_number' => sprintf(
+                    'PO-%s-%06d',
+                    now()->format('Y'),
+                    $purchaseOrder->id
+                ),
+            ]);
+
+            foreach ($validated['items'] as $itemData) {
+                $book = Book::query()
+                    ->where('is_active', true)
+                    ->lockForUpdate()
+                    ->find($itemData['book_id']);
+
+                if (! $book) {
+                    throw ValidationException::withMessages([
+                        'items' => 'أحد الكتب المختارة غير نشط أو غير موجود.',
+                    ]);
+                }
+
+                PurchaseOrderItem::create([
+                    'purchase_order_id' => $purchaseOrder->id,
+                    'book_id' => $book->id,
+                    'quantity_ordered' => $itemData['quantity_ordered'],
+                    'quantity_received' => 0,
+                    'unit_cost_fils' => $this->jodToFils($itemData['unit_cost_jod']),
+                ]);
+            }
+
+            return $purchaseOrder;
+        });
+
+        return redirect()
+            ->route('purchase-orders.index')
+            ->with('success', "تم حفظ المسودة {$purchaseOrder->order_number}.");
+    }
+public function print(PurchaseOrder $purchaseOrder): View
+{
+    $purchaseOrder->load(['supplier', 'branch', 'items.book']);
+
+    return view('purchase-orders.print', [
+        'purchaseOrder' => $purchaseOrder,
+    ]);
+}
+    public function approve(PurchaseOrder $purchaseOrder): RedirectResponse
+    {
+        DB::transaction(function () use ($purchaseOrder): void {
+            $order = PurchaseOrder::query()
+                ->lockForUpdate()
+                ->findOrFail($purchaseOrder->id);
+
+            if ($order->status !== PurchaseOrder::STATUS_DRAFT) {
+                throw ValidationException::withMessages([
+                    'order' => 'يمكن اعتماد المسودة فقط.',
+                ]);
+            }
+
+            if (! $order->items()->exists()) {
+                throw ValidationException::withMessages([
+                    'order' => 'لا يمكن اعتماد طلب بلا بنود.',
+                ]);
+            }
+
+            $order->update([
+                'status' => PurchaseOrder::STATUS_APPROVED,
+                'approved_at' => now(),
+                'approved_by' => auth()->id(),
+            ]);
+        });
+
+        return redirect()
+            ->route('purchase-orders.index')
+            ->with('success', "تم اعتماد الطلب {$purchaseOrder->order_number}.");
+    }
+
+    private function jodToFils(string $amount): int
+    {
+        [$dinars, $fils] = array_pad(explode('.', $amount, 2), 2, '');
+
+        return ((int) $dinars * 1000)
+            + (int) str_pad($fils, 3, '0');
+    }
+}
