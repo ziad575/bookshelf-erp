@@ -123,7 +123,7 @@
                     @foreach ($branches as $branch)
                         <option value="{{ $branch->id }}"
                             @selected(old('branch_id', $user->branch_id) == $branch->id)>
-                            {{ $branch->name }}
+                            {{ $branch->name }}{{ $branch->is_active ? '' : ' (متوقف)' }}
                         </option>
                     @endforeach
                 </select>

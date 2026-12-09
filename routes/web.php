@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\BranchController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InventoryMovementExportController;
@@ -82,6 +83,18 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware(EnsureRole::class.':admin')->group(function () {
+        Route::get('/branches', [BranchController::class, 'index'])
+            ->name('branches.index');
+
+        Route::post('/branches', [BranchController::class, 'store'])
+            ->name('branches.store');
+
+        Route::put('/branches/{branch}', [BranchController::class, 'update'])
+            ->name('branches.update');
+
+        Route::patch('/branches/{branch}/status', [BranchController::class, 'toggleStatus'])
+            ->name('branches.status');
+
         Route::get('/books/create', [BookController::class, 'create'])
             ->name('books.create');
 

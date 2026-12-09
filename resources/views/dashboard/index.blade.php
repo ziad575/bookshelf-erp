@@ -501,6 +501,7 @@
             <a class="button secondary" href="{{ route('purchase-orders.index') }}">أوامر الشراء</a>
             <a class="button secondary" href="{{ route('suppliers.index') }}">الموردون</a>
             <a class="button secondary" href="{{ route('users.index') }}">المستخدمون</a>
+            <a class="button secondary" href="{{ route('branches.index') }}">إدارة الفروع</a>
         @endif
 
         <a class="button secondary" href="{{ route('books.index') }}">فهرس الكتب</a>

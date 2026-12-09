@@ -111,7 +111,10 @@ class UserController extends Controller
 
     public function create(): View
     {
-        $branches = Branch::orderBy('name')->get();
+        $branches = Branch::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
 
         return view('users.create', compact('branches'));
     }
@@ -126,7 +129,7 @@ class UserController extends Controller
                 'nullable',
                 'required_if:role,staff',
                 'integer',
-                'exists:branches,id',
+                Rule::exists('branches', 'id')->where(fn ($query) => $query->where('is_active', true)),
             ],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
@@ -155,7 +158,11 @@ class UserController extends Controller
             abort(403, 'لا يمكنك تعديل حسابك من هذه الصفحة.');
         }
 
-        $branches = Branch::orderBy('name')->get();
+        $branches = Branch::query()
+            ->where('is_active', true)
+            ->when($user->branch_id, fn ($query) => $query->orWhereKey($user->branch_id))
+            ->orderBy('name')
+            ->get();
 
         return view('users.edit', compact('user', 'branches'));
     }
@@ -179,7 +186,7 @@ class UserController extends Controller
                 'nullable',
                 'required_if:role,staff',
                 'integer',
-                'exists:branches,id',
+                Rule::exists('branches', 'id')->where(fn ($query) => $query->where('is_active', true)),
             ],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ]);
