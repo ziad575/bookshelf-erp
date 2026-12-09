@@ -313,7 +313,7 @@
                                         <a href="{{ route('purchase-orders.index', [
                                             'branch_id' => $alert->branch_id,
                                             'suggested_book_id' => $alert->book_id,
-                                            'suggested_quantity' => max(1, $alert->minimum_quantity - $alert->current_quantity),
+                                            'suggested_quantity' => max(1, $alert->minimum_quantity - $alert->current_quantity + 1),
                                         ]) }}">
                                             إنشاء أمر شراء مقترح
                                         </a>
