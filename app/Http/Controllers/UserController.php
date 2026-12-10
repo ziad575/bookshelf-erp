@@ -240,7 +240,7 @@ class UserController extends Controller
             abort(403, 'لا يمكنك إيقاف حسابك الحالي.');
         }
 
-        $wasToggled = DB::transaction(function () use ($user): bool {
+        $result = DB::transaction(function () use ($user): array {
             $activeAdmins = User::query()
                 ->where('role', 'admin')
                 ->where('is_active', true)
@@ -255,22 +255,35 @@ class UserController extends Controller
                 && $lockedUser->is_active
                 && $activeAdmins->count() <= 1
             ) {
-                return false;
+                return ['error' => 'لا يمكن إيقاف آخر مدير نشط.'];
+            }
+
+            if (! $lockedUser->is_active && $lockedUser->role === 'staff') {
+                $activeBranchExists = $lockedUser->branch_id !== null
+                    && Branch::query()
+                        ->whereKey($lockedUser->branch_id)
+                        ->where('is_active', true)
+                        ->lockForUpdate()
+                        ->exists();
+
+                if (! $activeBranchExists) {
+                    return ['error' => 'انقل الموظف إلى فرع نشط قبل تفعيل حسابه.'];
+                }
             }
 
             $lockedUser->is_active = ! $lockedUser->is_active;
             $lockedUser->save();
 
-            return true;
+            return ['active' => $lockedUser->is_active];
         });
 
-        if (! $wasToggled) {
+        if (isset($result['error'])) {
             return redirect()
                 ->route('users.index')
-                ->with('error', 'لا يمكن إيقاف آخر مدير نشط.');
+                ->with('error', $result['error']);
         }
 
-        $user->refresh();
+        $user->is_active = $result['active'];
 
         $message = $user->is_active
             ? 'تم تفعيل حساب المستخدم.'
