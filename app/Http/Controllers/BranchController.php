@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Branch;
+use App\Models\PurchaseOrder;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -89,6 +90,13 @@ class BranchController extends Controller
 
                 if (User::query()->where('branch_id', $lockedBranch->id)->where('is_active', true)->exists()) {
                     return ['error' => 'انقل الموظفين النشطين إلى فرع آخر أو أوقف حساباتهم قبل إيقاف هذا الفرع.'];
+                }
+
+                if (PurchaseOrder::query()
+                    ->where('branch_id', $lockedBranch->id)
+                    ->where('status', PurchaseOrder::STATUS_APPROVED)
+                    ->exists()) {
+                    return ['error' => 'أكمل استلام أوامر الشراء المعتمدة لهذا الفرع قبل إيقافه.'];
                 }
             }
 
