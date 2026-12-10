@@ -419,7 +419,15 @@
         </section>
 
         <section class="card">
-            <h2>سجل الاستلامات</h2>
+            <div class="header">
+                <h2>سجل الاستلامات</h2>
+                @if ($receipts->isNotEmpty())
+                    <a
+                        class="button secondary"
+                        href="{{ route('purchase-orders.receiving.export', $purchaseOrder) }}"
+                    >تنزيل CSV</a>
+                @endif
+            </div>
 
             @if ($receipts->isEmpty())
                 <p class="muted">لم تُسجل أي استلامات لهذا الطلب بعد.</p>

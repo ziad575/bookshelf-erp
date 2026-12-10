@@ -205,6 +205,11 @@ Route::middleware('auth')->group(function () {
             [PurchaseOrderReceivingController::class, 'show']
         )->name('purchase-orders.receiving.show');
 
+        Route::get(
+            '/purchase-orders/{purchaseOrder:order_number}/receiving/export',
+            [PurchaseOrderReceivingController::class, 'export']
+        )->name('purchase-orders.receiving.export');
+
         Route::post(
             '/purchase-orders/{purchaseOrder:order_number}/receiving',
             [PurchaseOrderReceivingController::class, 'receive']

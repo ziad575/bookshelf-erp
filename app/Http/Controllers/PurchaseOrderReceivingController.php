@@ -9,9 +9,67 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PurchaseOrderReceivingController extends Controller
 {
+    public function export(PurchaseOrder $purchaseOrder): StreamedResponse
+    {
+        $receipts = InventoryMovement::query()
+            ->with(['book', 'createdBy'])
+            ->where('movement_type', InventoryMovement::TYPE_RECEIPT)
+            ->where('reference_type', 'purchase_order')
+            ->where('reference_id', $purchaseOrder->id)
+            ->oldest()
+            ->get();
+
+        return response()->streamDownload(function () use ($receipts): void {
+            $output = fopen('php://output', 'wb');
+
+            if ($output === false) {
+                throw new \RuntimeException('تعذر إنشاء ملف التصدير.');
+            }
+
+            $safeText = static function ($value): string {
+                $text = (string) ($value ?? '');
+
+                if (preg_match('/^\s*[=+\-@]/u', $text) === 1
+                    || preg_match('/^0\d+$/', $text) === 1) {
+                    return "'".$text;
+                }
+
+                return $text;
+            };
+
+            try {
+                fwrite($output, "\xEF\xBB\xBF");
+                fputcsv($output, [
+                    'التاريخ والوقت',
+                    'الكتاب',
+                    'ISBN',
+                    'الكمية المستلمة',
+                    'المستخدم',
+                    'الملاحظة',
+                ], ',', '"', '');
+
+                foreach ($receipts as $receipt) {
+                    fputcsv($output, [
+                        $receipt->created_at?->format('Y-m-d H:i') ?? '',
+                        $safeText($receipt->book->title),
+                        $safeText($receipt->book->isbn),
+                        (int) $receipt->quantity_change,
+                        $safeText($receipt->createdBy?->name ?? 'غير مسجل'),
+                        $safeText($receipt->note),
+                    ], ',', '"', '');
+                }
+            } finally {
+                fclose($output);
+            }
+        }, 'receipts-'.$purchaseOrder->order_number.'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
     public function show(PurchaseOrder $purchaseOrder): View
     {
         $purchaseOrder->load([
