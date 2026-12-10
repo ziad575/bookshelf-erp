@@ -195,6 +195,14 @@
             font-size: 12px;
         }
 
+        .overdue {
+            display: inline-block;
+            margin-right: 5px;
+            color: #b42318;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
         .row-actions form {
             display: inline-block;
             margin: 7px 0 0;
@@ -462,6 +470,7 @@
                                 <th>المورد</th>
                                 <th>الفرع</th>
                                 <th>تاريخ الطلب</th>
+                                <th>الوصول المتوقع</th>
                                 <th>عدد البنود</th>
                                 <th>الحالة والإجراء</th>
                             </tr>
@@ -473,6 +482,15 @@
                                     <td>{{ $purchaseOrder->supplier->name }}</td>
                                     <td>{{ $purchaseOrder->branch->name }}</td>
                                     <td>{{ $purchaseOrder->ordered_at->format('Y-m-d') }}</td>
+                                    <td>
+                                        {{ $purchaseOrder->expected_at?->format('Y-m-d') ?? '—' }}
+                                        @if (
+                                            $purchaseOrder->status === \App\Models\PurchaseOrder::STATUS_APPROVED
+                                            && $purchaseOrder->expected_at?->lt(today())
+                                        )
+                                            <span class="overdue">متأخر</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $purchaseOrder->items_count }}</td>
                                     <td class="row-actions">
                                         <span class="status">
@@ -508,7 +526,7 @@
                                     </td>
                                 </tr>
                                 <tr class="details-row">
-                                    <td colspan="6">
+                                    <td colspan="7">
                                         <details class="details">
                                             <summary>عرض بنود الطلب</summary>
                                             <div class="table-wrap">
