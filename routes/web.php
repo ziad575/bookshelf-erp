@@ -108,6 +108,8 @@ Route::middleware('auth')->group(function () {
 
         Route::put('/books/metadata/genres/{genre}', [CatalogMetadataController::class, 'updateGenre'])
             ->name('books.metadata.genres.update');
+              Route::delete('/books/metadata/genres/{genre}', [CatalogMetadataController::class, 'destroyGenre'])
+            ->name('books.metadata.genres.destroy');
 
         Route::post('/books/metadata/authors', [CatalogMetadataController::class, 'storeAuthor'])
             ->name('books.metadata.authors.store');
