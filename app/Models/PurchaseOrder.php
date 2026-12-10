@@ -12,6 +12,7 @@ class PurchaseOrder extends Model
     public const STATUS_APPROVED = 'approved';
     public const STATUS_RECEIVED = 'received';
     public const STATUS_CLOSED = 'closed';
+    public const STATUS_CANCELLED = 'cancelled';
 
     protected $fillable = [
         'order_number',
@@ -23,6 +24,7 @@ class PurchaseOrder extends Model
         'approved_at',
         'received_at',
         'closed_at',
+        'cancelled_at',
         'created_by',
         'approved_by',
         'notes',
@@ -36,6 +38,7 @@ class PurchaseOrder extends Model
             'approved_at' => 'datetime',
             'received_at' => 'datetime',
             'closed_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 

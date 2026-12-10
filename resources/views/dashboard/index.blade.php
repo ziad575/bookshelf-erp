@@ -511,6 +511,7 @@
                                         @case('approved') معتمد @break
                                         @case('received') مستلم @break
                                         @case('closed') مغلق @break
+                                        @case('cancelled') ملغى @break
                                         @default {{ $purchaseOrder->status }}
                                     @endswitch
                                 </td>

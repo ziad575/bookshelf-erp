@@ -210,6 +210,9 @@
                             @case('closed')
                                 مغلق
                                 @break
+                            @case('cancelled')
+                                ملغى
+                                @break
                             @default
                                 {{ $purchaseOrder->status }}
                         @endswitch
@@ -321,6 +324,8 @@
                     <div class="success">
                         اكتمل استلام جميع بنود هذا الطلب. يمكنك الآن إغلاقه.
                     </div>
+                @elseif ($purchaseOrder->status === 'cancelled')
+                    <p class="muted">تم إلغاء هذا الطلب، ولا يمكن تسجيل استلامات له.</p>
                 @else
                     <p class="muted">هذا الطلب مغلق ولا يمكن تسجيل استلامات إضافية.</p>
                 @endif

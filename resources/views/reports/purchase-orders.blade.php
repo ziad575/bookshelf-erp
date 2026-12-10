@@ -190,6 +190,7 @@
             'approved' => 'معتمد',
             'received' => 'مستلم',
             'closed' => 'مغلق',
+            'cancelled' => 'ملغى',
         ];
 
         $exportFilters = array_filter(
@@ -275,6 +276,7 @@
                             <option value="approved" @selected(($filters['status'] ?? '') === 'approved')>معتمد</option>
                             <option value="received" @selected(($filters['status'] ?? '') === 'received')>مستلم</option>
                             <option value="closed" @selected(($filters['status'] ?? '') === 'closed')>مغلق</option>
+                            <option value="cancelled" @selected(($filters['status'] ?? '') === 'cancelled')>ملغى</option>
                         </select>
                     </div>
 

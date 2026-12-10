@@ -71,6 +71,7 @@ class PurchaseOrderReportController extends Controller
                 'approved' => 'معتمد',
                 'received' => 'مستلم',
                 'closed' => 'مغلق',
+                'cancelled' => 'ملغى',
             ];
 
             echo '<!DOCTYPE html>';
@@ -138,7 +139,7 @@ class PurchaseOrderReportController extends Controller
     {
         $validated = Validator::make($request->query(), [
             'search' => ['nullable', 'string', 'max:150'],
-            'status' => ['nullable', 'in:draft,approved,received,closed'],
+            'status' => ['nullable', 'in:draft,approved,received,closed,cancelled'],
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'from' => ['nullable', 'date'],

@@ -218,6 +218,7 @@
             'approved' => 'معتمد',
             'received' => 'مستلم',
             'closed' => 'مغلق',
+            'cancelled' => 'ملغى',
         ];
 
         $totalFils = $purchaseOrder->items->sum(

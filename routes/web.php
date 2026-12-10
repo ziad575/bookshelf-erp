@@ -189,6 +189,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/purchase-orders/{purchaseOrder}/approve', [PurchaseOrderController::class, 'approve'])
             ->name('purchase-orders.approve');
 
+        Route::patch('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel'])
+            ->name('purchase-orders.cancel');
+
         Route::get(
             '/purchase-orders/{purchaseOrder:order_number}/receiving',
             [PurchaseOrderReceivingController::class, 'show']

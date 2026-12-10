@@ -78,6 +78,8 @@ class SupplierController extends Controller
                 ->where('status', PurchaseOrder::STATUS_RECEIVED),
             'purchaseOrders as closed_orders_count' => fn (Builder $query) => $query
                 ->where('status', PurchaseOrder::STATUS_CLOSED),
+            'purchaseOrders as cancelled_orders_count' => fn (Builder $query) => $query
+                ->where('status', PurchaseOrder::STATUS_CANCELLED),
         ]);
 
         $purchaseOrders = $supplier->purchaseOrders()

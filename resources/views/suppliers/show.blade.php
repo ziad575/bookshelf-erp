@@ -76,6 +76,7 @@
             <div class="stat"><span class="label">قيمة البنود المطلوبة</span><strong>{{ number_format($totalAmountFils / 1000, 3) }} د.أ</strong></div>
             <div class="stat"><span class="label">طلبات مسودة / معتمدة</span><strong>{{ $supplier->draft_orders_count }} / {{ $supplier->approved_orders_count }}</strong></div>
             <div class="stat"><span class="label">طلبات مستلمة / مغلقة</span><strong>{{ $supplier->received_orders_count }} / {{ $supplier->closed_orders_count }}</strong></div>
+            <div class="stat"><span class="label">طلبات ملغاة</span><strong>{{ $supplier->cancelled_orders_count }}</strong></div>
         </div>
     </section>
 
@@ -105,6 +106,7 @@
                                 'approved' => 'معتمد',
                                 'received' => 'مستلم',
                                 'closed' => 'مغلق',
+                                'cancelled' => 'ملغى',
                             ];
                             $orderTotalFils = $purchaseOrder->items->sum(
                                 fn ($item) => (int) $item->quantity_ordered * (int) $item->unit_cost_fils

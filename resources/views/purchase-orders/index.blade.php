@@ -255,6 +255,7 @@
             'approved' => 'معتمد',
             'received' => 'مستلم',
             'closed' => 'مغلق',
+            'cancelled' => 'ملغى',
         ];
     @endphp
 
@@ -450,6 +451,7 @@
                     <option value="approved" @selected($status === 'approved')>معتمد</option>
                     <option value="received" @selected($status === 'received')>مستلم</option>
                     <option value="closed" @selected($status === 'closed')>مغلق</option>
+                    <option value="cancelled" @selected($status === 'cancelled')>ملغى</option>
                 </select>
 
                 <button class="button" type="submit">تصفية</button>
@@ -521,6 +523,15 @@
                                                 @csrf
                                                 @method('PATCH')
                                                 <button class="button approve" type="submit">اعتماد الطلب</button>
+                                            </form>
+                                            <form
+                                                method="POST"
+                                                action="{{ route('purchase-orders.cancel', $purchaseOrder) }}"
+                                                onsubmit="return confirm('إلغاء هذه المسودة؟ سيبقى سجلها محفوظًا.')"
+                                            >
+                                                @csrf
+                                                @method('PATCH')
+                                                <button class="button secondary" type="submit">إلغاء المسودة</button>
                                             </form>
                                         @endif
                                     </td>

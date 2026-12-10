@@ -82,6 +82,7 @@ class SupplierReportController extends Controller
             echo '<th class="count">معتمد</th>';
             echo '<th class="count">مستلم</th>';
             echo '<th class="count">مغلق</th>';
+            echo '<th class="count">ملغى</th>';
             echo '<th class="amount">إجمالي المشتريات (د.أ)</th>';
             echo '<th class="date">آخر طلب شراء</th>';
             echo '</tr></thead><tbody>';
@@ -94,6 +95,7 @@ class SupplierReportController extends Controller
                 echo '<td class="count">' . $row->approved_count . '</td>';
                 echo '<td class="count">' . $row->received_count . '</td>';
                 echo '<td class="count">' . $row->closed_count . '</td>';
+                echo '<td class="count">' . $row->cancelled_count . '</td>';
                 echo '<td class="amount">' .
                     number_format($row->total_amount_fils / 1000, 3, '.', '') .
                     '</td>';
@@ -115,7 +117,7 @@ class SupplierReportController extends Controller
             'search' => ['nullable', 'string', 'max:150'],
             'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'status' => ['nullable', 'in:draft,approved,received,closed'],
+            'status' => ['nullable', 'in:draft,approved,received,closed,cancelled'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
         ])->validate();
@@ -196,6 +198,7 @@ class SupplierReportController extends Controller
                     'approved_count' => $supplierOrders->where('status', 'approved')->count(),
                     'received_count' => $supplierOrders->where('status', 'received')->count(),
                     'closed_count' => $supplierOrders->where('status', 'closed')->count(),
+                    'cancelled_count' => $supplierOrders->where('status', 'cancelled')->count(),
                     'total_amount_fils' => $totalAmountFils,
                     'last_order_at' => $supplierOrders->max('ordered_at'),
                 ];

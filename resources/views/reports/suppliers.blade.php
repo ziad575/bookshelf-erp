@@ -247,6 +247,7 @@
                             <option value="approved" @selected(($filters['status'] ?? '') === 'approved')>معتمد</option>
                             <option value="received" @selected(($filters['status'] ?? '') === 'received')>مستلم</option>
                             <option value="closed" @selected(($filters['status'] ?? '') === 'closed')>مغلق</option>
+                            <option value="cancelled" @selected(($filters['status'] ?? '') === 'cancelled')>ملغى</option>
                         </select>
                     </div>
 
@@ -317,6 +318,7 @@
                                 <th>معتمد</th>
                                 <th>مستلم</th>
                                 <th>مغلق</th>
+                                <th>ملغى</th>
                                 <th>إجمالي المشتريات</th>
                                 <th>آخر طلب شراء</th>
                                 <th>الإجراء</th>
@@ -331,6 +333,7 @@
                                     <td>{{ number_format($row->approved_count) }}</td>
                                     <td>{{ number_format($row->received_count) }}</td>
                                     <td>{{ number_format($row->closed_count) }}</td>
+                                    <td>{{ number_format($row->cancelled_count) }}</td>
                                     <td>
                                         {{ number_format($row->total_amount_fils / 1000, 3) }} د.أ
                                     </td>

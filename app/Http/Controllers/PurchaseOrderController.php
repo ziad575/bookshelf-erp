@@ -33,7 +33,7 @@ class PurchaseOrderController extends Controller
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:draft,approved,received,closed'],
+            'status' => ['nullable', 'in:draft,approved,received,closed,cancelled'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'suggested_book_id' => ['nullable', 'integer', 'exists:books,id'],
             'suggested_quantity' => ['nullable', 'integer', 'min:1', 'max:1000000'],
@@ -403,6 +403,30 @@ class PurchaseOrderController extends Controller
         return redirect()
             ->route('purchase-orders.index')
             ->with('success', "تم اعتماد الطلب {$purchaseOrder->order_number}.");
+    }
+
+    public function cancel(PurchaseOrder $purchaseOrder): RedirectResponse
+    {
+        DB::transaction(function () use ($purchaseOrder): void {
+            $order = PurchaseOrder::query()
+                ->lockForUpdate()
+                ->findOrFail($purchaseOrder->id);
+
+            if ($order->status !== PurchaseOrder::STATUS_DRAFT) {
+                throw ValidationException::withMessages([
+                    'order' => 'يمكن إلغاء المسودة فقط قبل اعتمادها.',
+                ]);
+            }
+
+            $order->update([
+                'status' => PurchaseOrder::STATUS_CANCELLED,
+                'cancelled_at' => now(),
+            ]);
+        });
+
+        return redirect()
+            ->route('purchase-orders.index')
+            ->with('success', "تم إلغاء المسودة {$purchaseOrder->order_number} مع الاحتفاظ بسجلها.");
     }
 
     private function jodToFils(string $amount): int
