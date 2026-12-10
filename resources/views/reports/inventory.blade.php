@@ -233,6 +233,15 @@
                 تنزيل Excel
             </a>
 
+            <a class="button secondary"
+               href="{{ route('reports.inventory.export.csv', [
+                    'branch_id' => $branch->id,
+                    'search' => $search,
+                    'low_stock_only' => $lowStockOnly ? 1 : null,
+               ]) }}">
+                تنزيل CSV
+            </a>
+
             <button type="button" onclick="window.print()">طباعة التقرير</button>
         </div>
     </header>

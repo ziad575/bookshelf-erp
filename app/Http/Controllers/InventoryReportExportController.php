@@ -11,6 +11,140 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InventoryReportExportController extends Controller
 {
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $user = $request->user();
+        $filters = $request->validate([
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'search' => ['nullable', 'string', 'max:150'],
+            'low_stock_only' => ['nullable', 'boolean'],
+        ]);
+
+        $search = trim($filters['search'] ?? '');
+        $lowStockOnly = $request->boolean('low_stock_only');
+
+        if ($user->role === 'admin') {
+            $branchId = $filters['branch_id']
+                ?? Branch::query()->orderBy('name')->value('id');
+
+            abort_if(! $branchId, 404, 'لا توجد فروع مسجلة.');
+        } else {
+            abort_if(! $user->branch_id, 403, 'لم يتم ربط حسابك بفرع.');
+            abort_if(
+                isset($filters['branch_id']) && (int) $filters['branch_id'] !== (int) $user->branch_id,
+                403,
+                'لا يمكنك تصدير مخزون فرع آخر.'
+            );
+
+            $branchId = $user->branch_id;
+        }
+
+        $branch = Branch::findOrFail($branchId);
+        $quantities = InventoryMovement::query()
+            ->where('branch_id', $branchId)
+            ->selectRaw('book_id, COALESCE(SUM(quantity_change), 0) as quantity')
+            ->groupBy('book_id')
+            ->pluck('quantity', 'book_id');
+        $reorderLevels = ReorderLevel::query()
+            ->where('branch_id', $branchId)
+            ->pluck('minimum_quantity', 'book_id');
+
+        $books = Book::query()
+            ->where(function ($query) use ($quantities) {
+                $query->where('is_active', true)
+                    ->orWhereIn('id', $quantities->keys());
+            })
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($bookQuery) use ($search) {
+                    $bookQuery
+                        ->where('title', 'like', "%{$search}%")
+                        ->orWhere('isbn', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('title')
+            ->get()
+            ->map(function (Book $book) use ($quantities, $reorderLevels) {
+                $quantity = (int) ($quantities[$book->id] ?? 0);
+                $minimum = isset($reorderLevels[$book->id])
+                    ? (int) $reorderLevels[$book->id]
+                    : null;
+
+                return [
+                    'title' => $book->title,
+                    'active' => $book->is_active,
+                    'isbn' => $book->isbn,
+                    'quantity' => $quantity,
+                    'minimum' => $minimum,
+                    'suggested' => ! $book->is_active || $minimum === null
+                        ? null
+                        : max($minimum - $quantity + 1, 0),
+                    'cost' => (int) $book->cost_price_fils,
+                    'value' => $quantity * (int) $book->cost_price_fils,
+                    'low' => $book->is_active && $minimum !== null && $quantity <= $minimum,
+                ];
+            });
+
+        if ($lowStockOnly) {
+            $books = $books->filter(fn (array $book) => $book['low'])->values();
+        }
+
+        $safeText = static function ($value): string {
+            $text = (string) ($value ?? '');
+
+            if (preg_match('/^\s*[=+\-@]/u', $text) === 1
+                || preg_match('/^0\d+$/', $text) === 1) {
+                return "'".$text;
+            }
+
+            return $text;
+        };
+
+        return response()->streamDownload(function () use ($branch, $books, $safeText): void {
+            $output = fopen('php://output', 'wb');
+
+            if ($output === false) {
+                throw new \RuntimeException('تعذر إنشاء ملف التصدير.');
+            }
+
+            try {
+                fwrite($output, "\xEF\xBB\xBF");
+                fputcsv($output, [
+                    'الفرع',
+                    'الكتاب',
+                    'ISBN',
+                    'الرصيد الحالي',
+                    'حد إعادة الطلب',
+                    'كمية الطلب المقترحة',
+                    'تكلفة النسخة (د.أ)',
+                    'قيمة الرصيد (د.أ)',
+                    'الحالة',
+                ], ',', '"', '');
+
+                foreach ($books as $book) {
+                    fputcsv($output, [
+                        $safeText($branch->name),
+                        $safeText($book['title'].($book['active'] ? '' : ' (موقوف)')),
+                        $safeText($book['isbn']),
+                        $book['quantity'],
+                        $book['minimum'] === null ? 'غير محدد' : $book['minimum'],
+                        $book['suggested'] === null ? '—' : $book['suggested'],
+                        number_format($book['cost'] / 1000, 3, '.', ''),
+                        number_format($book['value'] / 1000, 3, '.', ''),
+                        ! $book['active']
+                            ? 'إعادة الطلب متوقفة'
+                            : ($book['low']
+                                ? 'منخفض المخزون'
+                                : ($book['minimum'] === null ? 'لم يحدد الحد' : 'جيد')),
+                    ], ',', '"', '');
+                }
+            } finally {
+                fclose($output);
+            }
+        }, 'inventory-report-'.$branch->id.'-'.now()->format('Y-m-d').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
     public function export(Request $request): StreamedResponse
     {
         $user = $request->user();

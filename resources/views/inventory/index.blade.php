@@ -479,6 +479,10 @@
                         class="button secondary"
                         href="{{ route('reports.inventory.export', ['branch_id' => $selectedBranch->id, 'search' => $stockSearch]) }}"
                     >تنزيل تقرير المخزون Excel</a>
+                    <a
+                        class="button secondary"
+                        href="{{ route('reports.inventory.export.csv', ['branch_id' => $selectedBranch->id, 'search' => $stockSearch]) }}"
+                    >تنزيل CSV</a>
                 </form>
 
                 @if ($books->isEmpty())

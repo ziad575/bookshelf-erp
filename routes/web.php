@@ -72,6 +72,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/inventory/export', [InventoryReportExportController::class, 'export'])
             ->name('reports.inventory.export');
 
+        Route::get('/reports/inventory/export/csv', [InventoryReportExportController::class, 'exportCsv'])
+            ->name('reports.inventory.export.csv');
+
         Route::get('/sales', [SaleController::class, 'index'])
             ->name('sales.index');
 
