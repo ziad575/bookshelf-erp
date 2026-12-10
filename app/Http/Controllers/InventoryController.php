@@ -18,6 +18,7 @@ class InventoryController extends Controller
     {
         $validated = $request->validate([
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'stock_search' => ['nullable', 'string', 'max:150'],
             'movement_book_id' => ['nullable', 'integer', 'exists:books,id'],
             'movement_type' => ['nullable', 'in:opening,purchase_receipt,sale,return,adjustment,transfer_out,transfer_in'],
             'movement_from_date' => ['nullable', 'date'],
@@ -64,6 +65,7 @@ class InventoryController extends Controller
         }
 
         $branchId = $selectedBranch?->id;
+        $stockSearch = trim($validated['stock_search'] ?? '');
 
         $availableBooks = Book::query()
             ->where('is_active', true)
@@ -78,6 +80,13 @@ class InventoryController extends Controller
                             $movementQuery->where('branch_id', $branchId);
                         });
                     });
+            })
+            ->when($stockSearch !== '', function ($query) use ($stockSearch) {
+                $query->where(function ($bookQuery) use ($stockSearch) {
+                    $bookQuery
+                        ->where('title', 'like', "%{$stockSearch}%")
+                        ->orWhere('isbn', 'like', "%{$stockSearch}%");
+                });
             })
             ->with([
                 'reorderLevels' => function ($query) use ($branchId) {
@@ -111,6 +120,7 @@ class InventoryController extends Controller
             'selectedBranch' => $selectedBranch,
             'availableBooks' => $availableBooks,
             'books' => $books,
+            'stockSearch' => $stockSearch,
             'movements' => $movements,
             'movementFilters' => $validated,
             'isAdmin' => $isAdmin,

@@ -456,6 +456,26 @@
             <section class="card">
                 <h2>الأرصدة الحالية - {{ $selectedBranch->name }}</h2>
 
+                <form class="toolbar" method="GET" action="{{ route('inventory.index') }}">
+                    <input type="hidden" name="branch_id" value="{{ $selectedBranch->id }}">
+                    <input type="hidden" name="movement_book_id" value="{{ $movementFilters['movement_book_id'] ?? '' }}">
+                    <input type="hidden" name="movement_type" value="{{ $movementFilters['movement_type'] ?? '' }}">
+                    <input type="hidden" name="movement_from_date" value="{{ $movementFilters['movement_from_date'] ?? '' }}">
+                    <input type="hidden" name="movement_to_date" value="{{ $movementFilters['movement_to_date'] ?? '' }}">
+                    <input
+                        class="search-input"
+                        type="search"
+                        name="stock_search"
+                        value="{{ $stockSearch }}"
+                        placeholder="ابحث بعنوان الكتاب أو ISBN"
+                        aria-label="البحث في أرصدة الكتب"
+                    >
+                    <button class="button" type="submit">بحث</button>
+                    @if ($stockSearch !== '')
+                        <a class="button secondary" href="{{ route('inventory.index', ['branch_id' => $selectedBranch->id]) }}">مسح البحث</a>
+                    @endif
+                </form>
+
                 @if ($books->isEmpty())
                     <p class="empty">لا توجد كتب أو حركات مخزون لعرضها.</p>
                 @else
