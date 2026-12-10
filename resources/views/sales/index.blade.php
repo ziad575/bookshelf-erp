@@ -33,13 +33,13 @@
         .toolbar { padding: 16px; border-bottom: 1px solid #e7ecf2; }
         .filter-form {
             display: grid;
-            grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(140px, 1fr)) auto;
+            grid-template-columns: minmax(200px, 2fr) repeat(4, minmax(120px, 1fr)) auto;
             align-items: end;
             gap: 12px;
             padding: 16px;
             border-bottom: 1px solid #e7ecf2;
         }
-        .filter-form.staff { grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(140px, 1fr)) auto; }
+        .filter-form.staff { grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(120px, 1fr)) auto; }
         .filter-form label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
         .filter-form input, .filter-form select {
             width: 100%;
@@ -155,9 +155,19 @@
                 <input id="to_date" name="to_date" type="date" value="{{ $filters['to_date'] ?? '' }}">
             </div>
 
+            <div>
+                <label for="payment_method">طريقة الدفع</label>
+                <select id="payment_method" name="payment_method">
+                    <option value="">كل الطرق</option>
+                    <option value="cash" @selected(($filters['payment_method'] ?? '') === 'cash')>نقدًا</option>
+                    <option value="card" @selected(($filters['payment_method'] ?? '') === 'card')>بطاقة</option>
+                    <option value="transfer" @selected(($filters['payment_method'] ?? '') === 'transfer')>تحويل</option>
+                </select>
+            </div>
+
             <div class="filter-actions">
                 <button class="button" type="submit">تصفية</button>
-                @if (request()->hasAny(['search', 'branch_id', 'from_date', 'to_date']))
+                @if (request()->hasAny(['search', 'branch_id', 'from_date', 'to_date', 'payment_method']))
                     <a class="button secondary" href="{{ route('sales.index') }}">مسح</a>
                 @endif
             </div>

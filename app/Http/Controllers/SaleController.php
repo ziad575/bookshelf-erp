@@ -22,6 +22,7 @@ class SaleController extends Controller
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'from_date' => ['nullable', 'date'],
             'to_date' => ['nullable', 'date', 'after_or_equal:from_date'],
+            'payment_method' => ['nullable', 'in:cash,card,transfer'],
         ]);
 
         $user = $request->user();
@@ -50,6 +51,7 @@ class SaleController extends Controller
                         });
                 });
             })
+            ->when(! empty($filters['payment_method']), fn ($query) => $query->where('payment_method', $filters['payment_method']))
             ->when(! empty($filters['from_date']), fn ($query) => $query->whereDate('sold_at', '>=', $filters['from_date']))
             ->when(! empty($filters['to_date']), fn ($query) => $query->whereDate('sold_at', '<=', $filters['to_date']));
 
