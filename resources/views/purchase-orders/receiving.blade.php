@@ -69,6 +69,37 @@
         .label { display: block; color: #657089; font-size: 13px; }
         .value { display: block; margin-top: 4px; font-weight: 600; }
 
+        .receipt-progress { margin-bottom: 18px; }
+        .receipt-totals {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .receipt-total {
+            padding: 12px;
+            border: 1px solid #e1e6ee;
+            border-radius: 9px;
+            background: #fbfcfe;
+        }
+        .progress-track {
+            height: 10px;
+            overflow: hidden;
+            border-radius: 99px;
+            background: #e8edf5;
+        }
+        .progress-fill {
+            height: 100%;
+            border-radius: inherit;
+            background: #2449a3;
+        }
+        .progress-caption {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 7px;
+        }
+
         .table-wrap { overflow-x: auto; }
 
         table {
@@ -144,6 +175,7 @@
             .header { display: block; }
             .header .button { margin-top: 12px; }
             .summary { grid-template-columns: 1fr; }
+            .receipt-totals { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -223,6 +255,46 @@
 
         <section class="card">
             <h2>بنود الطلب والكميات المستلمة</h2>
+
+            @php
+                $totalOrderedUnits = $purchaseOrder->items->sum('quantity_ordered');
+                $totalReceivedUnits = $purchaseOrder->items->sum('quantity_received');
+                $totalRemainingUnits = max(0, $totalOrderedUnits - $totalReceivedUnits);
+                $receiptProgressPercent = $totalOrderedUnits > 0
+                    ? min(100, (int) round($totalReceivedUnits / $totalOrderedUnits * 100))
+                    : 0;
+            @endphp
+
+            <div class="receipt-progress" aria-label="تقدم الاستلام">
+                <div class="receipt-totals">
+                    <div class="receipt-total">
+                        <span class="label">إجمالي الكمية المطلوبة</span>
+                        <strong class="value">{{ number_format($totalOrderedUnits) }}</strong>
+                    </div>
+                    <div class="receipt-total">
+                        <span class="label">إجمالي الكمية المستلمة</span>
+                        <strong class="value">{{ number_format($totalReceivedUnits) }}</strong>
+                    </div>
+                    <div class="receipt-total">
+                        <span class="label">إجمالي الكمية المتبقية</span>
+                        <strong class="value">{{ number_format($totalRemainingUnits) }}</strong>
+                    </div>
+                </div>
+                <div
+                    class="progress-track"
+                    role="progressbar"
+                    aria-label="نسبة الاستلام"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="{{ $receiptProgressPercent }}"
+                >
+                    <div class="progress-fill" style="width: {{ $receiptProgressPercent }}%"></div>
+                </div>
+                <div class="progress-caption muted">
+                    <span>نسبة الاستلام</span>
+                    <strong>{{ $receiptProgressPercent }}%</strong>
+                </div>
+            </div>
 
             <form
                 method="POST"
