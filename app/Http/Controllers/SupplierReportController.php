@@ -145,6 +145,11 @@ class SupplierReportController extends Controller
                         ->where('order_number', 'like', "%{$search}%")
                         ->orWhereHas('supplier', function (Builder $supplierQuery) use ($search) {
                             $supplierQuery->where('name', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('items.book', function (Builder $bookQuery) use ($search) {
+                            $bookQuery
+                                ->where('title', 'like', "%{$search}%")
+                                ->orWhere('isbn', 'like', "%{$search}%");
                         });
                 });
             })

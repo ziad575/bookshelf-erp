@@ -199,13 +199,13 @@
             <form method="GET" action="{{ route('reports.suppliers') }}">
                 <div class="filters">
                     <div>
-                        <label for="search">البحث باسم المورد أو رقم الطلب</label>
+                        <label for="search">البحث بالمورد أو رقم الطلب أو الكتاب أو ISBN</label>
                         <input
                             id="search"
                             type="search"
                             name="search"
                             value="{{ $filters['search'] ?? '' }}"
-                            placeholder="اكتب اسم المورد أو رقم الطلب"
+                            placeholder="اسم المورد أو رقم الطلب أو عنوان الكتاب أو ISBN"
                         >
                     </div>
 
