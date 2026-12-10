@@ -19,6 +19,7 @@ class InventoryController extends Controller
         $validated = $request->validate([
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'stock_search' => ['nullable', 'string', 'max:150'],
+            'movement_search' => ['nullable', 'string', 'max:150'],
             'movement_book_id' => ['nullable', 'integer', 'exists:books,id'],
             'movement_type' => ['nullable', 'in:opening,purchase_receipt,sale,return,adjustment,transfer_out,transfer_in'],
             'movement_from_date' => ['nullable', 'date'],
@@ -66,6 +67,7 @@ class InventoryController extends Controller
 
         $branchId = $selectedBranch?->id;
         $stockSearch = trim($validated['stock_search'] ?? '');
+        $movementSearch = trim($validated['movement_search'] ?? '');
 
         $availableBooks = Book::query()
             ->where('is_active', true)
@@ -105,6 +107,21 @@ class InventoryController extends Controller
         $movementsQuery = InventoryMovement::query()
             ->with(['book', 'createdBy'])
             ->where('branch_id', $branchId ?? 0)
+            ->when($movementSearch !== '', function ($query) use ($movementSearch) {
+                $query->where(function ($searchQuery) use ($movementSearch) {
+                    $searchQuery
+                        ->where('note', 'like', "%{$movementSearch}%")
+                        ->orWhereHas('book', function ($bookQuery) use ($movementSearch) {
+                            $bookQuery
+                                ->where('title', 'like', "%{$movementSearch}%")
+                                ->orWhere('isbn', 'like', "%{$movementSearch}%");
+                        });
+
+                    if (ctype_digit($movementSearch)) {
+                        $searchQuery->orWhere('reference_id', (int) $movementSearch);
+                    }
+                });
+            })
             ->when(! empty($validated['movement_book_id']), fn ($query) => $query->where('book_id', $validated['movement_book_id']))
             ->when(! empty($validated['movement_type']), fn ($query) => $query->where('movement_type', $validated['movement_type']))
             ->when(! empty($validated['movement_from_date']), fn ($query) => $query->whereDate('created_at', '>=', $validated['movement_from_date']))
@@ -123,6 +140,7 @@ class InventoryController extends Controller
             'stockSearch' => $stockSearch,
             'movements' => $movements,
             'movementFilters' => $validated,
+            'movementSearch' => $movementSearch,
             'isAdmin' => $isAdmin,
         ]);
     }

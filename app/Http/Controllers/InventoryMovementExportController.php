@@ -14,6 +14,7 @@ class InventoryMovementExportController extends Controller
     {
         $filters = $request->validate([
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'movement_search' => ['nullable', 'string', 'max:150'],
             'movement_book_id' => ['nullable', 'integer', 'exists:books,id'],
             'movement_type' => ['nullable', 'in:opening,purchase_receipt,sale,return,adjustment,transfer_out,transfer_in'],
             'movement_from_date' => ['nullable', 'date'],
@@ -110,6 +111,7 @@ class InventoryMovementExportController extends Controller
 
     /**
      * @param array{
+     *     movement_search?: string|null,
      *     movement_book_id?: int|string|null,
      *     movement_type?: string|null,
      *     movement_from_date?: string|null,
@@ -120,6 +122,23 @@ class InventoryMovementExportController extends Controller
     {
         return InventoryMovement::query()
             ->where('branch_id', $branchId)
+            ->when(! empty($filters['movement_search']), function (Builder $query) use ($filters) {
+                $search = trim($filters['movement_search']);
+
+                $query->where(function (Builder $searchQuery) use ($search) {
+                    $searchQuery
+                        ->where('note', 'like', "%{$search}%")
+                        ->orWhereHas('book', function (Builder $bookQuery) use ($search) {
+                            $bookQuery
+                                ->where('title', 'like', "%{$search}%")
+                                ->orWhere('isbn', 'like', "%{$search}%");
+                        });
+
+                    if (ctype_digit($search)) {
+                        $searchQuery->orWhere('reference_id', (int) $search);
+                    }
+                });
+            })
             ->when(isset($filters['movement_book_id']), fn (Builder $query) => $query->where('book_id', $filters['movement_book_id']))
             ->when(isset($filters['movement_type']), fn (Builder $query) => $query->where('movement_type', $filters['movement_type']))
             ->when(isset($filters['movement_from_date']), fn (Builder $query) => $query->whereDate('created_at', '>=', $filters['movement_from_date']))

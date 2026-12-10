@@ -229,6 +229,7 @@
                                 </option>
                             @endforeach
                         </select>
+                        <input type="hidden" name="movement_search" value="{{ $movementFilters['movement_search'] ?? '' }}">
                         <input type="hidden" name="movement_book_id" value="{{ $movementFilters['movement_book_id'] ?? '' }}">
                         <input type="hidden" name="movement_type" value="{{ $movementFilters['movement_type'] ?? '' }}">
                         <input type="hidden" name="movement_from_date" value="{{ $movementFilters['movement_from_date'] ?? '' }}">
@@ -555,6 +556,17 @@
                     <input type="hidden" name="branch_id" value="{{ $selectedBranch->id }}">
 
                     <div class="field">
+                        <label for="movement_search">بحث في الكتاب أو الملاحظة أو رقم المرجع</label>
+                        <input
+                            id="movement_search"
+                            name="movement_search"
+                            type="search"
+                            value="{{ $movementSearch }}"
+                            placeholder="عنوان الكتاب أو ISBN أو رقم البيع أو ملاحظة الحركة"
+                        >
+                    </div>
+
+                    <div class="field">
                         <label for="movement_book_id">الكتاب</label>
                         <select id="movement_book_id" name="movement_book_id">
                             <option value="">كل الكتب</option>
@@ -594,6 +606,7 @@
                         <button class="button" type="submit">تصفية الحركات</button>
                         <a class="button secondary" href="{{ route('inventory.movements.export', [
                             'branch_id' => $selectedBranch->id,
+                            'movement_search' => $movementSearch,
                             'movement_book_id' => $movementFilters['movement_book_id'] ?? '',
                             'movement_type' => $movementFilters['movement_type'] ?? '',
                             'movement_from_date' => $movementFilters['movement_from_date'] ?? '',
@@ -601,7 +614,8 @@
                         ]) }}">
                             تنزيل CSV
                         </a>
-                        @if (! empty($movementFilters['movement_book_id'])
+                        @if ($movementSearch !== ''
+                            || ! empty($movementFilters['movement_book_id'])
                             || ! empty($movementFilters['movement_type'])
                             || ! empty($movementFilters['movement_from_date'])
                             || ! empty($movementFilters['movement_to_date']))
