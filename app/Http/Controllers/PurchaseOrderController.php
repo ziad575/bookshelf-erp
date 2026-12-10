@@ -387,10 +387,49 @@ class PurchaseOrderController extends Controller
                 ]);
             }
 
-            if (! $order->items()->exists()) {
+            $supplier = Supplier::query()
+                ->lockForUpdate()
+                ->findOrFail($order->supplier_id);
+
+            if (! $supplier->is_active) {
+                throw ValidationException::withMessages([
+                    'order' => 'لا يمكن اعتماد الطلب لأن المورد متوقف.',
+                ]);
+            }
+
+            $branch = Branch::query()
+                ->lockForUpdate()
+                ->findOrFail($order->branch_id);
+
+            if (! $branch->is_active) {
+                throw ValidationException::withMessages([
+                    'order' => 'لا يمكن اعتماد الطلب لأن الفرع المستلم متوقف.',
+                ]);
+            }
+
+            $items = $order->items()
+                ->lockForUpdate()
+                ->get();
+
+            if ($items->isEmpty()) {
                 throw ValidationException::withMessages([
                     'order' => 'لا يمكن اعتماد طلب بلا بنود.',
                 ]);
+            }
+
+            $books = Book::query()
+                ->whereIn('id', $items->pluck('book_id')->unique())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($items as $item) {
+                if (! $books->get($item->book_id)?->is_active) {
+                    throw ValidationException::withMessages([
+                        'order' => 'لا يمكن اعتماد الطلب لأنه يحتوي على كتاب متوقف.',
+                    ]);
+                }
             }
 
             $order->update([
