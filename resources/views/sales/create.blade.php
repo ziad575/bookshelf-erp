@@ -75,6 +75,8 @@
         .book-search { margin-bottom: 8px; }
         .stock-hint { margin-top: 6px; color: #718096; font-size: 13px; }
         .stock-hint.error { color: #b42318; }
+        .barcode-feedback { min-height: 18px; margin: -2px 0 8px; font-size: 12px; }
+        .barcode-feedback.error { color: #b42318; }
         .item-total { min-height: 42px; display: flex; align-items: center; font-weight: bold; }
         .totals {
             max-width: 360px;
@@ -192,12 +194,14 @@
                         <div class="book-field">
                             <label>الكتاب *</label>
                             <input type="search" class="book-search" placeholder="ابحث باسم الكتاب أو ISBN" autocomplete="off" aria-label="ابحث باسم الكتاب أو ISBN">
+                            <div class="hint barcode-feedback" aria-live="polite">امسح ISBN ثم اضغط Enter لاختياره تلقائيًا.</div>
                             <select name="items[{{ $index }}][book_id]" class="book-select" required>
                                 <option value="" data-price="0">اختر كتابًا</option>
                                 @foreach ($books as $book)
                                     <option value="{{ $book->id }}"
                                             data-price="{{ $book->selling_price_fils }}"
                                             data-search="{{ $book->title }} {{ $book->isbn }}"
+                                            data-isbn="{{ $book->isbn }}"
                                             @selected(($oldItem['book_id'] ?? '') == $book->id)>
                                         {{ $book->title }} — {{ number_format($book->selling_price_fils / 1000, 3) }} د.أ
                                     </option>
@@ -253,11 +257,12 @@
         <div class="book-field">
             <label>الكتاب *</label>
             <input type="search" class="book-search" placeholder="ابحث باسم الكتاب أو ISBN" autocomplete="off" aria-label="ابحث باسم الكتاب أو ISBN">
+            <div class="hint barcode-feedback" aria-live="polite">امسح ISBN ثم اضغط Enter لاختياره تلقائيًا.</div>
             <select class="book-select" required>
                 <option value="" data-price="0">اختر كتابًا</option>
                 @foreach ($books as $book)
                     <option value="{{ $book->id }}" data-price="{{ $book->selling_price_fils }}"
-                            data-search="{{ $book->title }} {{ $book->isbn }}">
+                            data-search="{{ $book->title }} {{ $book->isbn }}" data-isbn="{{ $book->isbn }}">
                         {{ $book->title }} — {{ number_format($book->selling_price_fils / 1000, 3) }} د.أ
                     </option>
                 @endforeach
@@ -299,6 +304,10 @@
             const matchesSearch = (option.dataset.search || '').toLocaleLowerCase().includes(searchTerm);
             option.hidden = option.value !== '' && option.value !== bookSelect.value && !matchesSearch;
         });
+    }
+
+    function normalizeIsbn(value) {
+        return (value || '').replace(/[\s-]/g, '').toLocaleLowerCase();
     }
 
     function updateStockAvailability() {
@@ -395,14 +404,56 @@
 
     itemsContainer.addEventListener('input', (event) => {
         if (event.target.classList.contains('book-search')) {
+            const feedback = event.target.closest('.book-field').querySelector('.barcode-feedback');
+            feedback.textContent = 'امسح ISBN ثم اضغط Enter لاختياره تلقائيًا.';
+            feedback.classList.remove('error');
             filterBooks(event.target);
         }
+    });
+
+    itemsContainer.addEventListener('keydown', (event) => {
+        if (!event.target.classList.contains('book-search') || event.key !== 'Enter') {
+            return;
+        }
+
+        event.preventDefault();
+
+        const searchInput = event.target;
+        const row = searchInput.closest('.item-row');
+        const bookSelect = row.querySelector('.book-select');
+        const isbn = normalizeIsbn(searchInput.value);
+        const feedback = row.querySelector('.barcode-feedback');
+
+        if (!isbn) {
+            feedback.textContent = 'أدخل ISBN أو امسحه أولًا.';
+            feedback.classList.add('error');
+            return;
+        }
+
+        const match = Array.from(bookSelect.options).find((option) =>
+            option.value !== '' && option.dataset.isbn && normalizeIsbn(option.dataset.isbn) === isbn
+        );
+
+        if (!match) {
+            feedback.textContent = 'لم يتم العثور على كتاب بهذا الرقم.';
+            feedback.classList.add('error');
+            return;
+        }
+
+        bookSelect.value = match.value;
+        bookSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        feedback.textContent = `تم اختيار: ${match.textContent.trim()}`;
+        feedback.classList.remove('error');
+        row.querySelector('.quantity-input').focus();
     });
 
     itemsContainer.addEventListener('change', (event) => {
         if (event.target.classList.contains('book-select')) {
             const searchInput = event.target.closest('.item-row').querySelector('.book-search');
+            const feedback = event.target.closest('.item-row').querySelector('.barcode-feedback');
             searchInput.value = '';
+            feedback.textContent = 'امسح ISBN ثم اضغط Enter لاختياره تلقائيًا.';
+            feedback.classList.remove('error');
             filterBooks(searchInput);
         }
     });
