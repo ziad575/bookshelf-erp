@@ -537,6 +537,7 @@
     @endif
 
     <nav class="footer-links">
+        <a class="button secondary" href="{{ route('reports.sales-returns') }}">تقرير المرتجعات</a>
         @if (auth()->user()->role === 'admin')
             <a class="button secondary" href="{{ route('reports.sales') }}">تقرير المبيعات</a>
             <a class="button secondary" href="{{ route('reports.purchase-orders') }}">تقرير أوامر الشراء</a>

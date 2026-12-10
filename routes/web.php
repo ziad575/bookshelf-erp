@@ -17,6 +17,7 @@ use App\Http\Controllers\PurchaseOrderReportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\SalesReportExportController;
+use App\Http\Controllers\SalesReturnReportController;
 use App\Http\Controllers\SalesReturnController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierReportController;
@@ -212,6 +213,12 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/reports/sales/export', [SalesReportExportController::class, 'export'])
             ->name('reports.sales.export');
+
+        Route::get('/reports/sales-returns/export', [SalesReturnReportController::class, 'export'])
+            ->name('reports.sales-returns.export');
+
+        Route::get('/reports/sales-returns', [SalesReturnReportController::class, 'index'])
+            ->name('reports.sales-returns');
 
         Route::get('/reports/purchase-orders', [PurchaseOrderReportController::class, 'index'])
             ->name('reports.purchase-orders');
