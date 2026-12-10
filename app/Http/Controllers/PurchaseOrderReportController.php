@@ -223,6 +223,8 @@ class PurchaseOrderReportController extends Controller
             'to' => ['nullable', 'date'],
             'expected_from' => ['nullable', 'date'],
             'expected_to' => ['nullable', 'date'],
+            'cancelled_from' => ['nullable', 'date'],
+            'cancelled_to' => ['nullable', 'date'],
         ])->validate();
 
         $from = $validated['from'] ?? null;
@@ -240,6 +242,15 @@ class PurchaseOrderReportController extends Controller
         if ($expectedFrom && $expectedTo && $expectedTo < $expectedFrom) {
             throw ValidationException::withMessages([
                 'expected_to' => 'يجب أن يكون تاريخ الوصول إلى بعد تاريخ الوصول من أو مساويًا له.',
+            ]);
+        }
+
+        $cancelledFrom = $validated['cancelled_from'] ?? null;
+        $cancelledTo = $validated['cancelled_to'] ?? null;
+
+        if ($cancelledFrom && $cancelledTo && $cancelledTo < $cancelledFrom) {
+            throw ValidationException::withMessages([
+                'cancelled_to' => 'يجب أن يكون تاريخ الإلغاء إلى بعد تاريخ الإلغاء من أو مساويًا له.',
             ]);
         }
 
@@ -294,6 +305,14 @@ class PurchaseOrderReportController extends Controller
             ->when(
                 ! empty($filters['expected_to']),
                 fn (Builder $query) => $query->whereDate('expected_at', '<=', $filters['expected_to'])
+            )
+            ->when(
+                ! empty($filters['cancelled_from']),
+                fn (Builder $query) => $query->whereDate('cancelled_at', '>=', $filters['cancelled_from'])
+            )
+            ->when(
+                ! empty($filters['cancelled_to']),
+                fn (Builder $query) => $query->whereDate('cancelled_at', '<=', $filters['cancelled_to'])
             );
     }
 }

@@ -325,6 +325,26 @@
                             value="{{ $filters['expected_to'] ?? '' }}"
                         >
                     </div>
+
+                    <div>
+                        <label for="cancelled_from">تاريخ الإلغاء من</label>
+                        <input
+                            id="cancelled_from"
+                            type="date"
+                            name="cancelled_from"
+                            value="{{ $filters['cancelled_from'] ?? '' }}"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="cancelled_to">تاريخ الإلغاء إلى</label>
+                        <input
+                            id="cancelled_to"
+                            type="date"
+                            name="cancelled_to"
+                            value="{{ $filters['cancelled_to'] ?? '' }}"
+                        >
+                    </div>
                 </div>
 
                 <div class="actions">
