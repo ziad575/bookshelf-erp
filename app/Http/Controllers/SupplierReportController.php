@@ -120,6 +120,8 @@ class SupplierReportController extends Controller
             'status' => ['nullable', 'in:draft,approved,received,closed,cancelled'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
+            'expected_from' => ['nullable', 'date'],
+            'expected_to' => ['nullable', 'date'],
         ])->validate();
 
         $from = $filters['from'] ?? null;
@@ -128,6 +130,15 @@ class SupplierReportController extends Controller
         if ($from && $to && $to < $from) {
             throw ValidationException::withMessages([
                 'to' => 'يجب أن يكون تاريخ النهاية بعد تاريخ البداية أو مساويًا له.',
+            ]);
+        }
+
+        $expectedFrom = $filters['expected_from'] ?? null;
+        $expectedTo = $filters['expected_to'] ?? null;
+
+        if ($expectedFrom && $expectedTo && $expectedTo < $expectedFrom) {
+            throw ValidationException::withMessages([
+                'expected_to' => 'يجب أن يكون تاريخ الوصول إلى بعد تاريخ الوصول من أو مساويًا له.',
             ]);
         }
 
@@ -174,6 +185,14 @@ class SupplierReportController extends Controller
             ->when(
                 ! empty($filters['to']),
                 fn (Builder $query) => $query->whereDate('ordered_at', '<=', $filters['to'])
+            )
+            ->when(
+                ! empty($filters['expected_from']),
+                fn (Builder $query) => $query->whereDate('expected_at', '>=', $filters['expected_from'])
+            )
+            ->when(
+                ! empty($filters['expected_to']),
+                fn (Builder $query) => $query->whereDate('expected_at', '<=', $filters['expected_to'])
             );
     }
 
