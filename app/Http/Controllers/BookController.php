@@ -138,9 +138,14 @@ class BookController extends Controller
 
     private function safeCsvText(string $value): string
     {
-        return preg_match('/^[\p{Z}\s]*[=+\-@]/u', $value) === 1
-            ? "'{$value}"
-            : $value;
+        if (
+            preg_match('/^[\p{Z}\s]*[=+\-@]/u', $value) === 1
+            || preg_match('/^0\d+$/', $value) === 1
+        ) {
+            return "'{$value}";
+        }
+
+        return $value;
     }
 
     public function create(): View
