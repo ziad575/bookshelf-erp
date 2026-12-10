@@ -143,6 +143,18 @@ class SaleController extends Controller
         }
 
         $sale = DB::transaction(function () use ($validated, $branchId) {
+            $branch = Branch::query()
+                ->whereKey($branchId)
+                ->where('is_active', true)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $branch) {
+                throw ValidationException::withMessages([
+                    'branch_id' => 'الفرع المحدد غير نشط أو غير موجود.',
+                ]);
+            }
+
             $requestedItems = collect($validated['items']);
 
             $quantitiesByBook = $requestedItems
