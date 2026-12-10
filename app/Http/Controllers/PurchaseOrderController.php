@@ -367,7 +367,7 @@ class PurchaseOrderController extends Controller
 
     public function print(PurchaseOrder $purchaseOrder): View
     {
-        $purchaseOrder->load(['supplier', 'branch', 'items.book']);
+        $purchaseOrder->load(['supplier', 'branch', 'items.book', 'cancelledBy']);
 
         return view('purchase-orders.print', [
             'purchaseOrder' => $purchaseOrder,

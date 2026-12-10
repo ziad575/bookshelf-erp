@@ -111,6 +111,16 @@
             border-bottom: 1px solid #e7ecf2;
         }
 
+        .cancellation-box {
+            margin-top: 20px;
+            padding: 14px 16px;
+            border: 1px solid #f0c98b;
+            border-radius: 8px;
+            background: #fff8eb;
+        }
+
+        .cancellation-box div { margin-top: 7px; }
+
         .info-label {
             display: block;
             margin-bottom: 5px;
@@ -278,6 +288,15 @@
                 </strong>
             </div>
         </section>
+
+        @if ($purchaseOrder->cancelled_at)
+            <section class="cancellation-box">
+                <strong>معلومات إلغاء المسودة</strong>
+                <div>تاريخ الإلغاء: {{ $purchaseOrder->cancelled_at->format('Y-m-d H:i') }}</div>
+                <div>أُلغي بواسطة: {{ $purchaseOrder->cancelledBy?->name ?? 'غير مسجل' }}</div>
+                <div>سبب الإلغاء: {{ $purchaseOrder->cancellation_reason ?: '—' }}</div>
+            </section>
+        @endif
 
         <h2>بنود الطلب</h2>
 
