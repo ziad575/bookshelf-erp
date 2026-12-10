@@ -499,6 +499,12 @@
                                             {{ $statusLabels[$purchaseOrder->status] ?? $purchaseOrder->status }}
                                         </span>
 
+                                        @if ($purchaseOrder->cancelled_at)
+                                            <div class="muted">
+                                                تاريخ الإلغاء: {{ $purchaseOrder->cancelled_at->format('Y-m-d H:i') }}
+                                            </div>
+                                        @endif
+
                                         <a
                                             class="button secondary"
                                             href="{{ route('purchase-orders.print', $purchaseOrder) }}"
