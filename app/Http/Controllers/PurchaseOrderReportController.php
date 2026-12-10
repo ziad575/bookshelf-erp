@@ -20,7 +20,7 @@ class PurchaseOrderReportController extends Controller
         $query = $this->filteredOrders($filters);
 
         $purchaseOrders = (clone $query)
-            ->with(['supplier', 'branch', 'items.book'])
+            ->with(['supplier', 'branch', 'items.book', 'cancelledBy'])
             ->orderByDesc('ordered_at')
             ->orderByDesc('id')
             ->paginate(20)
@@ -52,7 +52,7 @@ class PurchaseOrderReportController extends Controller
         $filters = $this->validatedFilters($request);
 
         $orders = $this->filteredOrders($filters)
-            ->with(['supplier', 'branch', 'items'])
+            ->with(['supplier', 'branch', 'items', 'cancelledBy'])
             ->orderByDesc('ordered_at')
             ->orderByDesc('id')
             ->get();
@@ -106,6 +106,8 @@ class PurchaseOrderReportController extends Controller
             echo '<th class="date">تاريخ الطلب</th>';
             echo '<th class="date">تاريخ الوصول المتوقع</th>';
             echo '<th class="date">تاريخ الإلغاء</th>';
+            echo '<th class="supplier">أُلغي بواسطة</th>';
+            echo '<th class="supplier">سبب الإلغاء</th>';
             echo '<th class="status">الحالة</th>';
             echo '<th class="count">عدد البنود</th>';
             echo '<th class="amount">الإجمالي (د.أ)</th>';
@@ -124,6 +126,8 @@ class PurchaseOrderReportController extends Controller
                 echo '<td class="date">' . $escape($order->ordered_at?->format('Y-m-d')) . '</td>';
                 echo '<td class="date">' . $escape($order->expected_at?->format('Y-m-d') ?? '—') . '</td>';
                 echo '<td class="date">' . $escape($order->cancelled_at?->format('Y-m-d H:i') ?? '—') . '</td>';
+                echo '<td class="supplier">' . $escape($order->cancelledBy?->name ?? '—') . '</td>';
+                echo '<td class="supplier">' . $escape($order->cancellation_reason ?? '—') . '</td>';
                 echo '<td class="status">' . $escape($statusLabels[$order->status] ?? $order->status) . '</td>';
                 echo '<td class="count">' . $order->items->count() . '</td>';
                 echo '<td class="amount">' . number_format($totalFils / 1000, 3, '.', '') . '</td>';
@@ -141,7 +145,7 @@ class PurchaseOrderReportController extends Controller
     {
         $filters = $this->validatedFilters($request);
         $orders = $this->filteredOrders($filters)
-            ->with(['supplier', 'branch', 'items'])
+            ->with(['supplier', 'branch', 'items', 'cancelledBy'])
             ->orderByDesc('ordered_at')
             ->orderByDesc('id')
             ->get();
@@ -181,6 +185,8 @@ class PurchaseOrderReportController extends Controller
                     'تاريخ الطلب',
                     'تاريخ الوصول المتوقع',
                     'تاريخ الإلغاء',
+                    'أُلغي بواسطة',
+                    'سبب الإلغاء',
                     'الحالة',
                     'عدد البنود',
                     'الإجمالي (د.أ)',
@@ -199,6 +205,8 @@ class PurchaseOrderReportController extends Controller
                         $order->ordered_at?->format('Y-m-d') ?? '',
                         $order->expected_at?->format('Y-m-d') ?? '',
                         $order->cancelled_at?->format('Y-m-d H:i') ?? '',
+                        $safeText($order->cancelledBy?->name),
+                        $safeText($order->cancellation_reason),
                         $safeText($statusLabels[$order->status] ?? $order->status),
                         $order->items->count(),
                         number_format($totalFils / 1000, 3, '.', ''),

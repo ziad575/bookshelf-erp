@@ -25,6 +25,8 @@ class PurchaseOrder extends Model
         'received_at',
         'closed_at',
         'cancelled_at',
+        'cancelled_by',
+        'cancellation_reason',
         'created_by',
         'approved_by',
         'notes',
@@ -65,5 +67,10 @@ class PurchaseOrder extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 }

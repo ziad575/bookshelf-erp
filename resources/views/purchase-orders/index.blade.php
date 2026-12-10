@@ -503,6 +503,12 @@
                                             <div class="muted">
                                                 تاريخ الإلغاء: {{ $purchaseOrder->cancelled_at->format('Y-m-d H:i') }}
                                             </div>
+                                            <div class="muted">
+                                                أُلغي بواسطة: {{ $purchaseOrder->cancelledBy?->name ?? 'غير مسجل' }}
+                                            </div>
+                                            <div class="muted">
+                                                السبب: {{ $purchaseOrder->cancellation_reason ?: '—' }}
+                                            </div>
                                         @endif
 
                                         <a
@@ -537,6 +543,17 @@
                                             >
                                                 @csrf
                                                 @method('PATCH')
+                                                <label for="cancellation-reason-{{ $purchaseOrder->id }}">سبب الإلغاء</label>
+                                                <textarea
+                                                    id="cancellation-reason-{{ $purchaseOrder->id }}"
+                                                    name="cancellation_reason"
+                                                    rows="2"
+                                                    maxlength="1000"
+                                                    required
+                                                >{{ old('cancellation_reason') }}</textarea>
+                                                @error('cancellation_reason')
+                                                    <p class="error">{{ $message }}</p>
+                                                @enderror
                                                 <button class="button secondary" type="submit">إلغاء المسودة</button>
                                             </form>
                                         @endif

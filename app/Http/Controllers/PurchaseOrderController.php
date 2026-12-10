@@ -102,7 +102,7 @@ class PurchaseOrderController extends Controller
         }
 
         $purchaseOrders = PurchaseOrder::query()
-            ->with(['supplier', 'branch', 'items.book'])
+            ->with(['supplier', 'branch', 'items.book', 'cancelledBy'])
             ->withCount('items')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($orderQuery) use ($search) {
@@ -405,9 +405,16 @@ class PurchaseOrderController extends Controller
             ->with('success', "تم اعتماد الطلب {$purchaseOrder->order_number}.");
     }
 
-    public function cancel(PurchaseOrder $purchaseOrder): RedirectResponse
+    public function cancel(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
     {
-        DB::transaction(function () use ($purchaseOrder): void {
+        $validated = $request->validate([
+            'cancellation_reason' => ['required', 'string', 'max:1000'],
+        ], [
+            'cancellation_reason.required' => 'اكتب سبب إلغاء المسودة.',
+            'cancellation_reason.max' => 'يجب ألا يتجاوز سبب الإلغاء 1000 حرف.',
+        ]);
+
+        DB::transaction(function () use ($purchaseOrder, $request, $validated): void {
             $order = PurchaseOrder::query()
                 ->lockForUpdate()
                 ->findOrFail($purchaseOrder->id);
@@ -421,6 +428,8 @@ class PurchaseOrderController extends Controller
             $order->update([
                 'status' => PurchaseOrder::STATUS_CANCELLED,
                 'cancelled_at' => now(),
+                'cancelled_by' => $request->user()?->id,
+                'cancellation_reason' => trim($validated['cancellation_reason']),
             ]);
         });
 
