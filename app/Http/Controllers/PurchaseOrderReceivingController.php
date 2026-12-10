@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Book;
+use App\Models\Branch;
 use App\Models\InventoryMovement;
 use App\Models\PurchaseOrder;
 use Illuminate\Contracts\View\View;
@@ -159,9 +161,35 @@ class PurchaseOrderReceivingController extends Controller
                 ]);
             }
 
+            $branch = Branch::query()
+                ->lockForUpdate()
+                ->findOrFail($order->branch_id);
+
+            if (! $branch->is_active) {
+                throw ValidationException::withMessages([
+                    'order' => 'لا يمكن استلام التوريد لأن الفرع متوقف.',
+                ]);
+            }
+
             $items = $order->items()
                 ->lockForUpdate()
                 ->get();
+
+            $books = Book::query()
+                ->whereIn('id', $items->pluck('book_id')->unique())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($items as $item) {
+                if (! $books->get($item->book_id)?->is_active) {
+                    throw ValidationException::withMessages([
+                        'received_quantities.' . $item->id =>
+                            'لا يمكن استلام كتاب متوقف عن التداول.',
+                    ]);
+                }
+            }
 
             $totalReceivedNow = 0;
 
