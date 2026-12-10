@@ -7,8 +7,10 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -191,30 +193,41 @@ class UserController extends Controller
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ]);
 
-        if (
-            $user->role === 'admin'
-            && $user->is_active
-            && $validated['role'] !== 'admin'
-            && User::where('role', 'admin')->where('is_active', true)->count() <= 1
-        ) {
-            return back()
-                ->withErrors(['role' => 'لا يمكن تغيير دور آخر مدير نشط.'])
-                ->withInput();
-        }
+        DB::transaction(function () use ($user, $validated): void {
+            $activeAdmins = User::query()
+                ->where('role', 'admin')
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
 
-        $user->name = $validated['name'];
-        $user->email = $validated['email'];
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
 
-        if (! empty($validated['password'])) {
-            $user->password = Hash::make($validated['password']);
-        }
+            if (
+                $lockedUser->role === 'admin'
+                && $lockedUser->is_active
+                && $validated['role'] !== 'admin'
+                && $activeAdmins->count() <= 1
+            ) {
+                throw ValidationException::withMessages([
+                    'role' => 'لا يمكن تغيير دور آخر مدير نشط.',
+                ]);
+            }
 
-        $user->forceFill([
-            'role' => $validated['role'],
-            'branch_id' => $validated['role'] === 'staff'
-                ? $validated['branch_id']
-                : null,
-        ])->save();
+            $lockedUser->name = $validated['name'];
+            $lockedUser->email = $validated['email'];
+
+            if (! empty($validated['password'])) {
+                $lockedUser->password = Hash::make($validated['password']);
+            }
+
+            $lockedUser->forceFill([
+                'role' => $validated['role'],
+                'branch_id' => $validated['role'] === 'staff'
+                    ? $validated['branch_id']
+                    : null,
+            ])->save();
+        });
 
         return redirect()
             ->route('users.index')
@@ -227,18 +240,37 @@ class UserController extends Controller
             abort(403, 'لا يمكنك إيقاف حسابك الحالي.');
         }
 
-        if (
-            $user->role === 'admin'
-            && $user->is_active
-            && User::where('role', 'admin')->where('is_active', true)->count() <= 1
-        ) {
+        $wasToggled = DB::transaction(function () use ($user): bool {
+            $activeAdmins = User::query()
+                ->where('role', 'admin')
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
+
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            if (
+                $lockedUser->role === 'admin'
+                && $lockedUser->is_active
+                && $activeAdmins->count() <= 1
+            ) {
+                return false;
+            }
+
+            $lockedUser->is_active = ! $lockedUser->is_active;
+            $lockedUser->save();
+
+            return true;
+        });
+
+        if (! $wasToggled) {
             return redirect()
                 ->route('users.index')
                 ->with('error', 'لا يمكن إيقاف آخر مدير نشط.');
         }
 
-        $user->is_active = ! $user->is_active;
-        $user->save();
+        $user->refresh();
 
         $message = $user->is_active
             ? 'تم تفعيل حساب المستخدم.'
