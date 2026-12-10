@@ -224,11 +224,19 @@ class BookController extends Controller
 
     public function toggleStatus(Book $book): RedirectResponse
     {
-        $book->update([
-            'is_active' => ! $book->is_active,
-        ]);
+        $isActive = DB::transaction(function () use ($book): bool {
+            $lockedBook = Book::query()
+                ->lockForUpdate()
+                ->findOrFail($book->id);
 
-        $message = $book->is_active
+            $lockedBook->update([
+                'is_active' => ! $lockedBook->is_active,
+            ]);
+
+            return (bool) $lockedBook->is_active;
+        });
+
+        $message = $isActive
             ? 'تم تفعيل الكتاب.'
             : 'تم إيقاف الكتاب.';
 

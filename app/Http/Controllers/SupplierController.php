@@ -207,11 +207,19 @@ class SupplierController extends Controller
 
     public function toggleStatus(Supplier $supplier): RedirectResponse
     {
-        $supplier->update([
-            'is_active' => ! $supplier->is_active,
-        ]);
+        $isActive = DB::transaction(function () use ($supplier): bool {
+            $lockedSupplier = Supplier::query()
+                ->lockForUpdate()
+                ->findOrFail($supplier->id);
 
-        $message = $supplier->is_active
+            $lockedSupplier->update([
+                'is_active' => ! $lockedSupplier->is_active,
+            ]);
+
+            return (bool) $lockedSupplier->is_active;
+        });
+
+        $message = $isActive
             ? 'تم تفعيل المورد.'
             : 'تم إيقاف المورد.';
 
