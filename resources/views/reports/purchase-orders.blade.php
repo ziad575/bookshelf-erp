@@ -361,6 +361,7 @@
                                 <th>الفرع</th>
                                 <th>تاريخ الطلب</th>
                                 <th>الوصول المتوقع</th>
+                                <th>تاريخ الإلغاء</th>
                                 <th>عدد البنود</th>
                                 <th>الإجمالي</th>
                                 <th>الحالة</th>
@@ -383,6 +384,7 @@
                                     <td>{{ $purchaseOrder->branch->name }}</td>
                                     <td>{{ $purchaseOrder->ordered_at?->format('Y-m-d') }}</td>
                                     <td>{{ $purchaseOrder->expected_at?->format('Y-m-d') ?? '—' }}</td>
+                                    <td>{{ $purchaseOrder->cancelled_at?->format('Y-m-d H:i') ?? '—' }}</td>
                                     <td>{{ $purchaseOrder->items->count() }}</td>
                                     <td>{{ number_format($orderTotalFils / 1000, 3) }} د.أ</td>
                                     <td>
@@ -403,7 +405,7 @@
                                 </tr>
 
                                 <tr class="details-row">
-                                    <td colspan="9">
+                                    <td colspan="10">
                                         <details>
                                             <summary>عرض بنود الطلب</summary>
 

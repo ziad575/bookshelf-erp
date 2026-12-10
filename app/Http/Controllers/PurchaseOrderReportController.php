@@ -105,6 +105,7 @@ class PurchaseOrderReportController extends Controller
             echo '<th class="branch">الفرع</th>';
             echo '<th class="date">تاريخ الطلب</th>';
             echo '<th class="date">تاريخ الوصول المتوقع</th>';
+            echo '<th class="date">تاريخ الإلغاء</th>';
             echo '<th class="status">الحالة</th>';
             echo '<th class="count">عدد البنود</th>';
             echo '<th class="amount">الإجمالي (د.أ)</th>';
@@ -122,6 +123,7 @@ class PurchaseOrderReportController extends Controller
                 echo '<td class="branch">' . $escape($order->branch->name) . '</td>';
                 echo '<td class="date">' . $escape($order->ordered_at?->format('Y-m-d')) . '</td>';
                 echo '<td class="date">' . $escape($order->expected_at?->format('Y-m-d') ?? '—') . '</td>';
+                echo '<td class="date">' . $escape($order->cancelled_at?->format('Y-m-d H:i') ?? '—') . '</td>';
                 echo '<td class="status">' . $escape($statusLabels[$order->status] ?? $order->status) . '</td>';
                 echo '<td class="count">' . $order->items->count() . '</td>';
                 echo '<td class="amount">' . number_format($totalFils / 1000, 3, '.', '') . '</td>';
