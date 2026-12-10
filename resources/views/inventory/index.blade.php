@@ -474,6 +474,10 @@
                     @if ($stockSearch !== '')
                         <a class="button secondary" href="{{ route('inventory.index', ['branch_id' => $selectedBranch->id]) }}">مسح البحث</a>
                     @endif
+                    <a
+                        class="button secondary"
+                        href="{{ route('reports.inventory.export', ['branch_id' => $selectedBranch->id, 'search' => $stockSearch]) }}"
+                    >تنزيل تقرير المخزون Excel</a>
                 </form>
 
                 @if ($books->isEmpty())
