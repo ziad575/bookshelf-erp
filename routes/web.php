@@ -177,6 +177,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])
             ->name('purchase-orders.store');
 
+        Route::get('/purchase-orders/{purchaseOrder}/edit', [PurchaseOrderController::class, 'edit'])
+            ->name('purchase-orders.edit');
+
+        Route::put('/purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'update'])
+            ->name('purchase-orders.update');
+
         Route::get('/purchase-orders/{purchaseOrder}/print', [PurchaseOrderController::class, 'print'])
             ->name('purchase-orders.print');
 

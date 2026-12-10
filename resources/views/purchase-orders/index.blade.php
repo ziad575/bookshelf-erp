@@ -226,13 +226,21 @@
 </head>
 <body>
     @php
-        $oldItems = old('items', [
-            $suggestedItem ?? [
-                'book_id' => '',
-                'quantity_ordered' => '',
-                'unit_cost_jod' => '',
-            ],
-        ]);
+        $defaultItems = $editingOrder !== null
+            ? $editingOrder->items->map(fn ($item) => [
+                'book_id' => $item->book_id,
+                'quantity_ordered' => $item->quantity_ordered,
+                'unit_cost_jod' => number_format($item->unit_cost_fils / 1000, 3, '.', ''),
+            ])->all()
+            : [
+                $suggestedItem ?? [
+                    'book_id' => '',
+                    'quantity_ordered' => '',
+                    'unit_cost_jod' => '',
+                ],
+            ];
+
+        $oldItems = old('items', $defaultItems);
 
         $statusLabels = [
             'draft' => 'مسودة',
@@ -271,13 +279,16 @@
         @endif
 
         <section class="card">
-            <h2>إنشاء أمر شراء كمسودة</h2>
+            <h2>{{ $editingOrder ? 'تعديل مسودة '.$editingOrder->order_number : 'إنشاء أمر شراء كمسودة' }}</h2>
 
             @if ($suppliers->isEmpty() || $branches->isEmpty() || $books->isEmpty())
                 <p class="empty">يلزم وجود مورد نشط وفرع نشط وكتاب نشط قبل إنشاء الطلب.</p>
             @else
-                <form method="POST" action="{{ route('purchase-orders.store') }}">
+                <form method="POST" action="{{ $editingOrder ? route('purchase-orders.update', $editingOrder) : route('purchase-orders.store') }}">
                     @csrf
+                    @if ($editingOrder)
+                        @method('PUT')
+                    @endif
 
                     @if ($suggestedItem)
                         <div class="suggestion-box">
@@ -293,7 +304,7 @@
                                 @foreach ($suppliers as $supplier)
                                     <option
                                         value="{{ $supplier->id }}"
-                                        @selected((string) old('supplier_id') === (string) $supplier->id)
+                                        @selected((string) old('supplier_id', $editingOrder?->supplier_id) === (string) $supplier->id)
                                     >
                                         {{ $supplier->name }}
                                     </option>
@@ -308,7 +319,7 @@
                                 @foreach ($branches as $branch)
                                     <option
                                         value="{{ $branch->id }}"
-                                        @selected((string) old('branch_id', $prefillBranchId) === (string) $branch->id)
+                                        @selected((string) old('branch_id', $editingOrder?->branch_id ?? $prefillBranchId) === (string) $branch->id)
                                     >
                                         {{ $branch->name }}
                                     </option>
@@ -322,7 +333,7 @@
                                 id="ordered_at"
                                 name="ordered_at"
                                 type="date"
-                                value="{{ old('ordered_at', now()->format('Y-m-d')) }}"
+                                value="{{ old('ordered_at', $editingOrder?->ordered_at?->format('Y-m-d') ?? now()->format('Y-m-d')) }}"
                                 required
                             >
                         </div>
@@ -333,13 +344,13 @@
                                 id="expected_at"
                                 name="expected_at"
                                 type="date"
-                                value="{{ old('expected_at') }}"
+                                value="{{ old('expected_at', $editingOrder?->expected_at?->format('Y-m-d')) }}"
                             >
                         </div>
 
                         <div class="field full">
                             <label for="notes">ملاحظات</label>
-                            <textarea id="notes" name="notes" maxlength="2000">{{ old('notes') }}</textarea>
+                            <textarea id="notes" name="notes" maxlength="2000">{{ old('notes', $editingOrder?->notes) }}</textarea>
                         </div>
                     </div>
 
@@ -404,7 +415,10 @@
 
                     <button class="button secondary" id="add-item" type="button">إضافة كتاب آخر</button>
                     <p class="muted">تُدخل التكلفة بالدينار وتُحفظ بالفلس.</p>
-                    <button class="button" type="submit">حفظ كمسودة</button>
+                    <button class="button" type="submit">{{ $editingOrder ? 'حفظ تعديلات المسودة' : 'حفظ كمسودة' }}</button>
+                    @if ($editingOrder)
+                        <a class="button secondary" href="{{ route('purchase-orders.index') }}">إلغاء التعديل</a>
+                    @endif
                 </form>
             @endif
         </section>
@@ -480,6 +494,7 @@
                                         @endif
 
                                         @if ($purchaseOrder->status === \App\Models\PurchaseOrder::STATUS_DRAFT)
+                                            <a class="button secondary" href="{{ route('purchase-orders.edit', $purchaseOrder) }}">تعديل المسودة</a>
                                             <form
                                                 method="POST"
                                                 action="{{ route('purchase-orders.approve', $purchaseOrder) }}"

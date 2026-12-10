@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Branch;
 use App\Models\Book;
+use App\Models\Branch;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -18,6 +18,19 @@ class PurchaseOrderController extends Controller
 {
     public function index(Request $request): View
     {
+        return $this->renderIndex($request);
+    }
+
+    public function edit(Request $request, PurchaseOrder $purchaseOrder): View
+    {
+        abort_unless($purchaseOrder->status === PurchaseOrder::STATUS_DRAFT, 404);
+        $purchaseOrder->loadMissing('items.book');
+
+        return $this->renderIndex($request, $purchaseOrder);
+    }
+
+    private function renderIndex(Request $request, ?PurchaseOrder $editingOrder = null): View
+    {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:draft,approved,received,closed'],
@@ -30,14 +43,37 @@ class PurchaseOrderController extends Controller
         $status = $validated['status'] ?? '';
 
         $branches = Branch::query()
-            ->where('is_active', true)
+            ->where(function ($query) use ($editingOrder) {
+                $query->where('is_active', true);
+
+                if ($editingOrder !== null) {
+                    $query->orWhereKey($editingOrder->branch_id);
+                }
+            })
             ->orderBy('name')
             ->get();
 
         $books = Book::query()
-            ->where('is_active', true)
+            ->where(function ($query) use ($editingOrder) {
+                $query->where('is_active', true);
+
+                if ($editingOrder !== null) {
+                    $query->orWhereIn('id', $editingOrder->items->pluck('book_id'));
+                }
+            })
             ->orderBy('title')
             ->get(['id', 'title', 'isbn', 'cost_price_fils']);
+
+        $suppliers = Supplier::query()
+            ->where(function ($query) use ($editingOrder) {
+                $query->where('is_active', true);
+
+                if ($editingOrder !== null) {
+                    $query->orWhereKey($editingOrder->supplier_id);
+                }
+            })
+            ->orderBy('name')
+            ->get();
 
         $prefillBranchId = null;
 
@@ -84,16 +120,14 @@ class PurchaseOrderController extends Controller
 
         return view('purchase-orders.index', [
             'purchaseOrders' => $purchaseOrders,
-            'suppliers' => Supplier::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(),
+            'suppliers' => $suppliers,
             'branches' => $branches,
             'books' => $books,
             'search' => $search,
             'status' => $status,
             'prefillBranchId' => $prefillBranchId,
             'suggestedItem' => $suggestedItem,
+            'editingOrder' => $editingOrder,
         ]);
     }
 
@@ -156,7 +190,7 @@ class PurchaseOrderController extends Controller
             }
 
             $purchaseOrder = PurchaseOrder::create([
-                'order_number' => 'TMP-' . Str::upper(Str::random(24)),
+                'order_number' => 'TMP-'.Str::upper(Str::random(24)),
                 'supplier_id' => $supplier->id,
                 'branch_id' => $branch->id,
                 'status' => PurchaseOrder::STATUS_DRAFT,
@@ -202,14 +236,137 @@ class PurchaseOrderController extends Controller
             ->route('purchase-orders.index')
             ->with('success', "تم حفظ المسودة {$purchaseOrder->order_number}.");
     }
-public function print(PurchaseOrder $purchaseOrder): View
-{
-    $purchaseOrder->load(['supplier', 'branch', 'items.book']);
 
-    return view('purchase-orders.print', [
-        'purchaseOrder' => $purchaseOrder,
-    ]);
-}
+    public function update(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
+    {
+        $validated = $request->validate(
+            [
+                'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
+                'branch_id' => ['required', 'integer', 'exists:branches,id'],
+                'ordered_at' => ['required', 'date'],
+                'expected_at' => ['nullable', 'date', 'after_or_equal:ordered_at'],
+                'notes' => ['nullable', 'string', 'max:2000'],
+                'items' => ['required', 'array', 'min:1', 'max:50'],
+                'items.*' => ['required', 'array:book_id,quantity_ordered,unit_cost_jod'],
+                'items.*.book_id' => ['required', 'integer', 'distinct', 'exists:books,id'],
+                'items.*.quantity_ordered' => ['required', 'integer', 'min:1', 'max:1000000'],
+                'items.*.unit_cost_jod' => ['required', 'decimal:0,3', 'min:0', 'max:999999.999'],
+            ],
+            [
+                'supplier_id.required' => 'اختر المورد.',
+                'branch_id.required' => 'اختر الفرع المستلم.',
+                'ordered_at.required' => 'حدد تاريخ الطلب.',
+                'expected_at.after_or_equal' => 'تاريخ الوصول المتوقع يجب ألا يسبق تاريخ الطلب.',
+                'items.required' => 'أضف كتابًا واحدًا على الأقل إلى الطلب.',
+                'items.min' => 'أضف كتابًا واحدًا على الأقل إلى الطلب.',
+                'items.*.book_id.required' => 'اختر كتابًا لكل بند.',
+                'items.*.book_id.distinct' => 'لا تكرر الكتاب في أكثر من بند.',
+                'items.*.quantity_ordered.required' => 'أدخل الكمية المطلوبة.',
+                'items.*.quantity_ordered.min' => 'يجب أن تكون الكمية واحدًا على الأقل.',
+                'items.*.unit_cost_jod.required' => 'أدخل تكلفة الوحدة.',
+            ]
+        );
+
+        DB::transaction(function () use ($validated, $purchaseOrder): void {
+            $order = PurchaseOrder::query()
+                ->lockForUpdate()
+                ->findOrFail($purchaseOrder->id);
+
+            if ($order->status !== PurchaseOrder::STATUS_DRAFT) {
+                throw ValidationException::withMessages([
+                    'order' => 'يمكن تعديل المسودة فقط وقبل اعتمادها.',
+                ]);
+            }
+
+            $supplier = Supplier::query()
+                ->whereKey($validated['supplier_id'])
+                ->where(function ($query) use ($order, $validated) {
+                    $query->where('is_active', true);
+
+                    if ((int) $validated['supplier_id'] === (int) $order->supplier_id) {
+                        $query->orWhereKey($order->supplier_id);
+                    }
+                })
+                ->lockForUpdate()
+                ->first();
+
+            if (! $supplier) {
+                throw ValidationException::withMessages([
+                    'supplier_id' => 'المورد المحدد غير نشط أو غير موجود.',
+                ]);
+            }
+
+            $branch = Branch::query()
+                ->whereKey($validated['branch_id'])
+                ->where(function ($query) use ($order, $validated) {
+                    $query->where('is_active', true);
+
+                    if ((int) $validated['branch_id'] === (int) $order->branch_id) {
+                        $query->orWhereKey($order->branch_id);
+                    }
+                })
+                ->lockForUpdate()
+                ->first();
+
+            if (! $branch) {
+                throw ValidationException::withMessages([
+                    'branch_id' => 'الفرع المحدد غير نشط أو غير موجود.',
+                ]);
+            }
+
+            $existingBookIds = $order->items()->pluck('book_id');
+            $bookIds = collect($validated['items'])->pluck('book_id')->unique();
+            $books = Book::query()
+                ->whereIn('id', $bookIds)
+                ->where(function ($query) use ($existingBookIds) {
+                    $query->where('is_active', true)
+                        ->orWhereIn('id', $existingBookIds);
+                })
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($books->count() !== $bookIds->count()) {
+                throw ValidationException::withMessages([
+                    'items' => 'أحد الكتب المختارة غير نشط أو غير موجود.',
+                ]);
+            }
+
+            $order->update([
+                'supplier_id' => $supplier->id,
+                'branch_id' => $branch->id,
+                'ordered_at' => $validated['ordered_at'],
+                'expected_at' => $validated['expected_at'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            $order->items()->delete();
+
+            foreach ($validated['items'] as $itemData) {
+                PurchaseOrderItem::create([
+                    'purchase_order_id' => $order->id,
+                    'book_id' => $itemData['book_id'],
+                    'quantity_ordered' => $itemData['quantity_ordered'],
+                    'quantity_received' => 0,
+                    'unit_cost_fils' => $this->jodToFils($itemData['unit_cost_jod']),
+                ]);
+            }
+        });
+
+        return redirect()
+            ->route('purchase-orders.index')
+            ->with('success', "تم تحديث المسودة {$purchaseOrder->order_number}.");
+    }
+
+    public function print(PurchaseOrder $purchaseOrder): View
+    {
+        $purchaseOrder->load(['supplier', 'branch', 'items.book']);
+
+        return view('purchase-orders.print', [
+            'purchaseOrder' => $purchaseOrder,
+        ]);
+    }
+
     public function approve(PurchaseOrder $purchaseOrder): RedirectResponse
     {
         DB::transaction(function () use ($purchaseOrder): void {
