@@ -51,8 +51,8 @@
         <form method="GET" action="{{ route('reports.sales-returns') }}">
             <div class="filters">
                 <div>
-                    <label for="search">المرتجع أو البيع أو الفرع أو الكتاب أو ISBN</label>
-                    <input id="search" name="search" type="search" value="{{ $filters['search'] }}" placeholder="رقم المرتجع أو البيع أو عنوان الكتاب أو ISBN">
+                    <label for="search">المرتجع أو البيع أو الفرع أو الكتاب أو السبب أو الموظف</label>
+                    <input id="search" name="search" type="search" value="{{ $filters['search'] }}" placeholder="رقم المرتجع أو الفرع أو ISBN أو السبب أو الموظف">
                 </div>
                 @if (auth()->user()->role === 'admin')
                     <div>

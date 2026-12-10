@@ -143,6 +143,9 @@ class SalesReturnReportController extends Controller
                         ->orWhereHas('items.saleItem.book', fn (Builder $bookQuery) => $bookQuery
                             ->where('title', 'like', "%{$search}%")
                             ->orWhere('isbn', 'like', "%{$search}%"))
+                        ->orWhere('reason', 'like', "%{$search}%")
+                        ->orWhereHas('creator', fn (Builder $creatorQuery) => $creatorQuery
+                            ->where('name', 'like', "%{$search}%"))
                         ->orWhereHas('branch', fn (Builder $branchQuery) => $branchQuery
                             ->where('name', 'like', "%{$search}%"));
                 });
