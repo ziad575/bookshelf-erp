@@ -159,21 +159,30 @@
             <button class="button" type="submit">عرض التقرير</button>
 
         </form>
-        <a class="button"
-   href="{{ route('reports.sales.export', array_filter([
-       'from' => $from,
-       'to' => $to,
-       'branch_id' => $selectedBranch,
-       'payment_method' => $selectedPayment,
-   ], fn ($value) => $value !== '' && $value !== null)) }}">
-    تنزيل CSV
-</a>
+        <a
+            class="button secondary"
+            href="{{ route('reports.sales.export', array_filter([
+                'from' => $from,
+                'to' => $to,
+                'branch_id' => $selectedBranch,
+                'payment_method' => $selectedPayment,
+            ], fn ($value) => $value !== '' && $value !== null)) }}"
+        >تنزيل Excel</a>
+        <a
+            class="button"
+            href="{{ route('reports.sales.export.csv', array_filter([
+                'from' => $from,
+                'to' => $to,
+                'branch_id' => $selectedBranch,
+                'payment_method' => $selectedPayment,
+            ], fn ($value) => $value !== '' && $value !== null)) }}"
+        >تنزيل CSV</a>
     </section>
 
     <section class="card">
         <h2>ملخص الفترة من {{ $from }} إلى {{ $to }}</h2>
 
-        <<div class="metrics">
+        <div class="metrics">
     <div class="metric">
         <div class="metric-label">عدد عمليات البيع المكتملة</div>
         <div class="metric-value">{{ number_format($summary['count']) }}</div>

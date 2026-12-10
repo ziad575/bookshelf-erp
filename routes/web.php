@@ -226,6 +226,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/sales/export', [SalesReportExportController::class, 'export'])
             ->name('reports.sales.export');
 
+        Route::get('/reports/sales/export/csv', [SalesReportExportController::class, 'exportCsv'])
+            ->name('reports.sales.export.csv');
+
         Route::get('/reports/sales-returns/export', [SalesReturnReportController::class, 'export'])
             ->name('reports.sales-returns.export');
 
