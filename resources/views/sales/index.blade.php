@@ -172,6 +172,7 @@
                         <th>التاريخ</th>
                         <th>طريقة الدفع</th>
                         <th>الإجمالي</th>
+                        <th>المرتجعات</th>
                         <th>الحالة</th>
                         <th>التفاصيل</th>
                     </tr>
@@ -193,6 +194,14 @@
                             <td class="number">
                                 {{ number_format($sale->total_fils / 1000, 3) }} د.أ
                             </td>
+                            <td>
+                                @if ($sale->returns_count > 0)
+                                    {{ number_format($sale->returns_count) }} —
+                                    {{ number_format(($sale->returned_total_fils ?? 0) / 1000, 3) }} د.أ
+                                @else
+                                    <span class="muted">لا يوجد</span>
+                                @endif
+                            </td>
                             <td><span class="badge">مكتمل</span></td>
                             <td>
                                 <a href="{{ route('sales.show', $sale) }}">عرض الفاتورة</a>
@@ -200,7 +209,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="empty">
+                            <td colspan="8" class="empty">
                                 لا توجد عمليات بيع حتى الآن. ابدأ بتسجيل عملية بيع جديدة.
                             </td>
                         </tr>

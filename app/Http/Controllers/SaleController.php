@@ -54,6 +54,8 @@ class SaleController extends Controller
             ->when(! empty($filters['to_date']), fn ($query) => $query->whereDate('sold_at', '<=', $filters['to_date']));
 
         $sales = $salesQuery
+            ->withCount('returns')
+            ->withSum('returns as returned_total_fils', 'refund_total_fils')
             ->latest('sold_at')
             ->paginate(15)
             ->withQueryString();
