@@ -281,7 +281,7 @@
                     </div>
 
                     <div>
-                        <label for="from">من تاريخ</label>
+                        <label for="from">تاريخ الطلب من</label>
                         <input
                             id="from"
                             type="date"
@@ -291,12 +291,32 @@
                     </div>
 
                     <div>
-                        <label for="to">إلى تاريخ</label>
+                        <label for="to">تاريخ الطلب إلى</label>
                         <input
                             id="to"
                             type="date"
                             name="to"
                             value="{{ $filters['to'] ?? '' }}"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="expected_from">الوصول المتوقع من</label>
+                        <input
+                            id="expected_from"
+                            type="date"
+                            name="expected_from"
+                            value="{{ $filters['expected_from'] ?? '' }}"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="expected_to">الوصول المتوقع إلى</label>
+                        <input
+                            id="expected_to"
+                            type="date"
+                            name="expected_to"
+                            value="{{ $filters['expected_to'] ?? '' }}"
                         >
                     </div>
                 </div>

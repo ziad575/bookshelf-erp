@@ -144,6 +144,8 @@ class PurchaseOrderReportController extends Controller
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
+            'expected_from' => ['nullable', 'date'],
+            'expected_to' => ['nullable', 'date'],
         ])->validate();
 
         $from = $validated['from'] ?? null;
@@ -152,6 +154,15 @@ class PurchaseOrderReportController extends Controller
         if ($from && $to && $to < $from) {
             throw ValidationException::withMessages([
                 'to' => 'يجب أن يكون تاريخ النهاية بعد تاريخ البداية أو مساويًا له.',
+            ]);
+        }
+
+        $expectedFrom = $validated['expected_from'] ?? null;
+        $expectedTo = $validated['expected_to'] ?? null;
+
+        if ($expectedFrom && $expectedTo && $expectedTo < $expectedFrom) {
+            throw ValidationException::withMessages([
+                'expected_to' => 'يجب أن يكون تاريخ الوصول إلى بعد تاريخ الوصول من أو مساويًا له.',
             ]);
         }
 
@@ -198,6 +209,14 @@ class PurchaseOrderReportController extends Controller
             ->when(
                 ! empty($filters['to']),
                 fn (Builder $query) => $query->whereDate('ordered_at', '<=', $filters['to'])
+            )
+            ->when(
+                ! empty($filters['expected_from']),
+                fn (Builder $query) => $query->whereDate('expected_at', '>=', $filters['expected_from'])
+            )
+            ->when(
+                ! empty($filters['expected_to']),
+                fn (Builder $query) => $query->whereDate('expected_at', '<=', $filters['expected_to'])
             );
     }
 }
