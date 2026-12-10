@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Sale;
 use App\Models\SalesReturn;
+use App\Models\Branch;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -22,6 +23,22 @@ class SalesReportExportController extends Controller
         $to = $filters['to'] ?? null;
         $branchId = $filters['branch_id'] ?? null;
         $paymentMethod = $filters['payment_method'] ?? null;
+
+        $user = $request->user();
+
+        if ($user->role === 'staff') {
+            abort_if(! $user->branch_id, 403, 'لم يتم ربط حسابك بفرع.');
+            abort_if(
+                $branchId !== null && (int) $branchId !== (int) $user->branch_id,
+                403,
+                'لا يمكنك تصدير تقرير مبيعات فرع آخر.'
+            );
+
+            $branch = Branch::query()
+                ->where('is_active', true)
+                ->findOrFail($user->branch_id);
+            $branchId = (int) $branch->id;
+        }
 
         $sales = Sale::query()
             ->with('branch')

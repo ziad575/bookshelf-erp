@@ -135,7 +135,9 @@
             <div>
                 <label for="branch_id">الفرع</label>
                 <select id="branch_id" name="branch_id">
-                    <option value="">كل الفروع</option>
+                    @if (auth()->user()->role === 'admin')
+                        <option value="">كل الفروع</option>
+                    @endif
                     @foreach ($branches as $branch)
                         <option value="{{ $branch->id }}" @selected($selectedBranch == $branch->id)>
                             {{ $branch->name }}

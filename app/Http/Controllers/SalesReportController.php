@@ -19,6 +19,27 @@ class SalesReportController extends Controller
             'payment_method' => ['nullable', 'in:cash,card,transfer'],
         ]);
 
+        $user = $request->user();
+        $isAdmin = $user->role === 'admin';
+        $branchId = $validated['branch_id'] ?? null;
+
+        if (! $isAdmin) {
+            abort_if(! $user->branch_id, 403, 'لم يتم ربط حسابك بفرع.');
+            abort_if(
+                $branchId !== null && (int) $branchId !== (int) $user->branch_id,
+                403,
+                'لا يمكنك عرض تقرير مبيعات فرع آخر.'
+            );
+
+            $branch = Branch::query()
+                ->where('is_active', true)
+                ->findOrFail($user->branch_id);
+            $branchId = (int) $branch->id;
+            $branches = collect([$branch]);
+        } else {
+            $branches = Branch::query()->orderBy('name')->get();
+        }
+
         $from = $validated['from'] ?? now()->toDateString();
         $to = $validated['to'] ?? now()->toDateString();
         $paymentMethod = $validated['payment_method'] ?? '';
@@ -29,8 +50,8 @@ class SalesReportController extends Controller
             ->whereDate('sold_at', '<=', $to)
             ->when($paymentMethod !== '', fn ($query) => $query->where('payment_method', $paymentMethod));
 
-        if (!empty($validated['branch_id'])) {
-            $salesQuery->where('branch_id', $validated['branch_id']);
+        if ($branchId !== null) {
+            $salesQuery->where('branch_id', $branchId);
         }
 
         $salesTotalFils = (clone $salesQuery)->sum('total_fils');
@@ -40,8 +61,8 @@ class SalesReportController extends Controller
             ->whereDate('returned_at', '>=', $from)
             ->whereDate('returned_at', '<=', $to);
 
-        if (!empty($validated['branch_id'])) {
-            $returnsQuery->where('branch_id', $validated['branch_id']);
+        if ($branchId !== null) {
+            $returnsQuery->where('branch_id', $branchId);
         }
 
         if ($paymentMethod !== '') {
@@ -74,8 +95,8 @@ class SalesReportController extends Controller
             ->whereDate('sales.sold_at', '<=', $to)
             ->when($paymentMethod !== '', fn ($query) => $query->where('sales.payment_method', $paymentMethod))
             ->when(
-                !empty($validated['branch_id']),
-                fn ($query) => $query->where('sales.branch_id', $validated['branch_id'])
+                $branchId !== null,
+                fn ($query) => $query->where('sales.branch_id', $branchId)
             )
             ->select(
                 'books.id',
@@ -100,8 +121,8 @@ class SalesReportController extends Controller
             ->whereDate('sales_returns.returned_at', '<=', $to)
             ->when($paymentMethod !== '', fn ($query) => $query->where('sales.payment_method', $paymentMethod))
             ->when(
-                !empty($validated['branch_id']),
-                fn ($query) => $query->where('sales_returns.branch_id', $validated['branch_id'])
+                $branchId !== null,
+                fn ($query) => $query->where('sales_returns.branch_id', $branchId)
             )
             ->select(
                 'sale_items.book_id',
@@ -120,8 +141,7 @@ class SalesReportController extends Controller
             $book->refunds_fils = (int) ($returned->refunds_fils ?? 0);
         });
 
-        $branches = Branch::orderBy('name')->get();
-        $selectedBranch = $validated['branch_id'] ?? '';
+        $selectedBranch = $branchId ?? '';
         $selectedPayment = $paymentMethod;
 
         return view('reports.sales', compact(
