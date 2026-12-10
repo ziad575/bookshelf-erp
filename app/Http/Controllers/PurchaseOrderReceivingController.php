@@ -20,8 +20,17 @@ class PurchaseOrderReceivingController extends Controller
             'items.book',
         ]);
 
+        $receipts = InventoryMovement::query()
+            ->with(['book', 'createdBy'])
+            ->where('movement_type', InventoryMovement::TYPE_RECEIPT)
+            ->where('reference_type', 'purchase_order')
+            ->where('reference_id', $purchaseOrder->id)
+            ->latest()
+            ->get();
+
         return view('purchase-orders.receiving', [
             'purchaseOrder' => $purchaseOrder,
+            'receipts' => $receipts,
         ]);
     }
 

@@ -345,6 +345,39 @@
                 </form>
             @endif
         </section>
+
+        <section class="card">
+            <h2>سجل الاستلامات</h2>
+
+            @if ($receipts->isEmpty())
+                <p class="muted">لم تُسجل أي استلامات لهذا الطلب بعد.</p>
+            @else
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ والوقت</th>
+                                <th>الكتاب</th>
+                                <th>الكمية المستلمة</th>
+                                <th>المستخدم</th>
+                                <th>الملاحظة</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($receipts as $receipt)
+                                <tr>
+                                    <td>{{ $receipt->created_at?->format('Y-m-d H:i') ?? '—' }}</td>
+                                    <td>{{ $receipt->book->title }}</td>
+                                    <td>{{ $receipt->quantity_change }}</td>
+                                    <td>{{ $receipt->createdBy?->name ?? 'غير مسجل' }}</td>
+                                    <td>{{ $receipt->note ?: '—' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
     </main>
 </body>
 </html>
