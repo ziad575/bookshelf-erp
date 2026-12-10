@@ -122,6 +122,12 @@ class BookController extends Controller
                         ->orWhere('isbn', 'like', "%{$search}%")
                         ->orWhereHas('authors', function ($authorQuery) use ($search) {
                             $authorQuery->where('name', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('publisher', function ($publisherQuery) use ($search) {
+                            $publisherQuery->where('name', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('genre', function ($genreQuery) use ($search) {
+                            $genreQuery->where('name', 'like', "%{$search}%");
                         });
                 });
             })

@@ -146,7 +146,7 @@
                     type="search"
                     name="search"
                     value="{{ $search }}"
-                    placeholder="ابحث بعنوان الكتاب أو رقمه أو اسم الكاتب"
+                    placeholder="عنوان الكتاب أو ISBN أو المؤلف أو الناشر أو التصنيف"
                     aria-label="ابحث في الكتب"
                 >
                 <select name="genre_id" aria-label="تصفية حسب النوع">
