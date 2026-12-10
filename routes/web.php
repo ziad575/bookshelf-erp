@@ -18,8 +18,8 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleExportController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\SalesReportExportController;
-use App\Http\Controllers\SalesReturnReportController;
 use App\Http\Controllers\SalesReturnController;
+use App\Http\Controllers\SalesReturnReportController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierReportController;
 use App\Http\Controllers\UserController;
@@ -41,11 +41,13 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/account/password', [PasswordController::class, 'edit'])
-        ->name('password.edit');
+    Route::middleware(EnsureRole::class.':admin,staff')->group(function () {
+        Route::get('/account/password', [PasswordController::class, 'edit'])
+            ->name('password.edit');
 
-    Route::put('/account/password', [PasswordController::class, 'update'])
-        ->name('password.update');
+        Route::put('/account/password', [PasswordController::class, 'update'])
+            ->name('password.update');
+    });
 
     Route::middleware(EnsureRole::class.':admin,staff')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])
