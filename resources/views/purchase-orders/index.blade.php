@@ -552,6 +552,8 @@
                                                         <tr>
                                                             <th>الكتاب</th>
                                                             <th>الكمية المطلوبة</th>
+                                                            <th>الكمية المستلمة</th>
+                                                            <th>الكمية المتبقية</th>
                                                             <th>تكلفة الوحدة</th>
                                                             <th>الإجمالي</th>
                                                         </tr>
@@ -561,6 +563,8 @@
                                                             <tr>
                                                                 <td>{{ $item->book->title }}</td>
                                                                 <td>{{ $item->quantity_ordered }}</td>
+                                                                <td>{{ $item->quantity_received }}</td>
+                                                                <td>{{ max(0, (int) $item->quantity_ordered - (int) $item->quantity_received) }}</td>
                                                                 <td>{{ number_format($item->unit_cost_fils / 1000, 3) }} د.أ</td>
                                                                 <td>
                                                                     {{ number_format(($item->quantity_ordered * $item->unit_cost_fils) / 1000, 3) }} د.أ
