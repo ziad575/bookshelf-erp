@@ -227,13 +227,13 @@
             <form method="GET" action="{{ route('reports.purchase-orders') }}">
                 <div class="filters">
                     <div>
-                        <label for="search">البحث برقم الطلب أو المورد</label>
+                        <label for="search">البحث برقم الطلب أو المورد أو الكتاب أو ISBN</label>
                         <input
                             id="search"
                             type="search"
                             name="search"
                             value="{{ $filters['search'] }}"
-                            placeholder="مثال: PO-2026 أو اسم المورد"
+                            placeholder="مثال: PO-2026 أو اسم المورد أو عنوان الكتاب أو ISBN"
                         >
                     </div>
 
