@@ -99,7 +99,13 @@
                     @foreach ($returns as $salesReturn)
                         <tr>
                             <td class="number">{{ $salesReturn->return_number }}</td>
-                            <td class="number">{{ $salesReturn->sale?->sale_number ?? '—' }}</td>
+                            <td class="number">
+                                @if ($salesReturn->sale)
+                                    <a href="{{ route('sales.show', $salesReturn->sale) }}">{{ $salesReturn->sale->sale_number }}</a>
+                                @else
+                                    —
+                                @endif
+                            </td>
                             <td>{{ $salesReturn->branch?->name ?? '—' }}</td>
                             <td class="number">{{ $salesReturn->returned_at->format('Y-m-d H:i') }}</td>
                             <td>
