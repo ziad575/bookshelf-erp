@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\InventoryMovement;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -51,6 +52,16 @@ class SalesReturnController extends Controller
             if ($lockedSale->status !== 'completed') {
                 throw ValidationException::withMessages([
                     'sale' => 'لا يمكن إرجاع بنود عملية بيع غير مكتملة.',
+                ]);
+            }
+
+            $branch = Branch::query()
+                ->lockForUpdate()
+                ->findOrFail($lockedSale->branch_id);
+
+            if (! $branch->is_active) {
+                throw ValidationException::withMessages([
+                    'sale' => 'لا يمكن تسجيل المرتجع لأن فرع عملية البيع متوقف.',
                 ]);
             }
 
