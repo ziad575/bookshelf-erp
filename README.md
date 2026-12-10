@@ -30,7 +30,7 @@ Copy-Item .env.example .env
 if (-not (Test-Path database/database.sqlite)) { New-Item -ItemType File database/database.sqlite | Out-Null }
 php artisan key:generate
 php artisan migrate --seed
-npm install
+npm ci
 npm run build
 ```
 
