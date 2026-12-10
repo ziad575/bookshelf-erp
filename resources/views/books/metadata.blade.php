@@ -82,7 +82,16 @@
                         </td>
                         <td><input form="genre-{{ $genre->id }}" name="genre_description" value="{{ $genre->description }}" maxlength="2000" aria-label="وصف النوع"></td>
                         <td>{{ $genre->books_count }}</td>
-                        <td><button class="button secondary" type="submit" form="genre-{{ $genre->id }}">حفظ</button></td>
+                        <td>
+                            <form id="genre-delete-{{ $genre->id }}" method="POST" action="{{ route('books.metadata.genres.destroy', $genre) }}" onsubmit="return confirm('هل أنت متأكد من حذف هذا النوع؟')">
+                                @csrf
+                                @method('DELETE')
+                            </form>
+                            <div class="actions">
+                                <button class="button secondary" type="submit" form="genre-{{ $genre->id }}">حفظ</button>
+                                <button class="button secondary" type="submit" form="genre-delete-{{ $genre->id }}">حذف</button>
+                            </div>
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="4" class="empty">لا توجد أنواع مسجلة.</td></tr>

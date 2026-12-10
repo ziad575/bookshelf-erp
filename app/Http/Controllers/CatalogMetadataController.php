@@ -57,6 +57,18 @@ class CatalogMetadataController extends Controller
         return $this->success('تم تحديث النوع بنجاح.');
     }
 
+    public function destroyGenre(Genre $genre): RedirectResponse
+    {
+        if ($genre->books()->exists()) {
+            return redirect()
+                ->route('books.metadata')
+                ->withErrors(['genre' => 'لا يمكن حذف النوع لأنه مرتبط بكتب موجودة.']);
+        }
+
+        $genre->delete();
+
+        return $this->success('تم حذف النوع بنجاح.');
+    }
     public function storeAuthor(Request $request): RedirectResponse
     {
         $validated = $request->validate([
