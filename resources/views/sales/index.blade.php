@@ -167,6 +167,10 @@
 
             <div class="filter-actions">
                 <button class="button" type="submit">تصفية</button>
+                <a
+                    class="button secondary"
+                    href="{{ route('sales.export', array_filter($filters, fn ($value) => $value !== '' && $value !== null)) }}"
+                >تنزيل CSV</a>
                 @if (request()->hasAny(['search', 'branch_id', 'from_date', 'to_date', 'payment_method']))
                     <a class="button secondary" href="{{ route('sales.index') }}">مسح</a>
                 @endif

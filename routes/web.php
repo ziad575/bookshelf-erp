@@ -15,6 +15,7 @@ use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\PurchaseOrderReceivingController;
 use App\Http\Controllers\PurchaseOrderReportController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SaleExportController;
 use App\Http\Controllers\SalesReportController;
 use App\Http\Controllers\SalesReportExportController;
 use App\Http\Controllers\SalesReturnReportController;
@@ -73,6 +74,9 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/sales', [SaleController::class, 'index'])
             ->name('sales.index');
+
+        Route::get('/sales/export', [SaleExportController::class, 'export'])
+            ->name('sales.export');
 
         Route::get('/sales/create', [SaleController::class, 'create'])
             ->name('sales.create');
