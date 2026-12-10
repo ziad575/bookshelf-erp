@@ -114,6 +114,7 @@
 
         <div>
             <a class="button secondary" href="{{ route('books.index') }}">فهرس الكتب</a>
+            <a class="button secondary" href="{{ route('reports.sales-returns') }}">سجل المرتجعات</a>
             <a class="button" href="{{ route('sales.create') }}">تسجيل بيع جديد</a>
         </div>
     </header>
