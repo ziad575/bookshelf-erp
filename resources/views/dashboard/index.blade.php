@@ -151,6 +151,35 @@
             font-weight: 600;
         }
 
+        .trend-list { display: grid; gap: 13px; }
+
+        .trend-row {
+            display: grid;
+            grid-template-columns: 100px minmax(0, 1fr) 150px;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .trend-track {
+            height: 11px;
+            overflow: hidden;
+            border-radius: 99px;
+            background: #e8edf5;
+        }
+
+        .trend-fill {
+            height: 100%;
+            border-radius: inherit;
+            background: #294eaa;
+        }
+
+        .trend-refund { margin-top: 4px; font-size: 12px; }
+
+        @media (max-width: 600px) {
+            .trend-row { grid-template-columns: 1fr auto; gap: 8px; }
+            .trend-visual { grid-column: 1 / -1; grid-row: 2; }
+        }
+
         @media (max-width: 950px) {
             .metrics {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -253,6 +282,40 @@
         <div class="metric">
             <div class="metric-label">كتب عند حد إعادة الطلب أو أقل</div>
             <div class="metric-value">{{ number_format($metrics['low_stock_count']) }}</div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>مبيعات واستردادات آخر 7 أيام</h2>
+        <p class="muted">قيمة المبيعات المكتملة لكل يوم، مع مبالغ الاسترداد المسجلة في اليوم نفسه.</p>
+
+        <div class="trend-list">
+            @foreach ($weeklySalesTrend as $day)
+                @php
+                    $salesPercent = min(100, (int) round(
+                        $day['sales_total_fils'] / $weeklyMaxSalesFils * 100
+                    ));
+                @endphp
+                <div class="trend-row">
+                    <strong>{{ $day['date'] }}</strong>
+                    <div class="trend-visual">
+                        <div
+                            class="trend-track"
+                            role="progressbar"
+                            aria-label="مبيعات {{ $day['date'] }}"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-valuenow="{{ $salesPercent }}"
+                        >
+                            <div class="trend-fill" style="width: {{ $salesPercent }}%"></div>
+                        </div>
+                        <div class="trend-refund muted">
+                            الاستردادات: {{ number_format($day['refund_total_fils'] / 1000, 3) }} د.أ
+                        </div>
+                    </div>
+                    <strong>{{ number_format($day['sales_total_fils'] / 1000, 3) }} د.أ</strong>
+                </div>
+            @endforeach
         </div>
     </section>
 

@@ -25,6 +25,7 @@ class DashboardController extends Controller
         }
 
         $today = now()->toDateString();
+        $weekStart = now()->subDays(6)->toDateString();
         $nextWeek = now()->addDays(7)->toDateString();
 
         $todaySales = Sale::where('status', 'completed')
@@ -49,6 +50,46 @@ class DashboardController extends Controller
         }
 
         $refundTotalTodayFils = (clone $todayReturns)->sum('refund_total_fils');
+
+        $weeklySalesQuery = Sale::query()
+            ->where('status', 'completed')
+            ->whereDate('sold_at', '>=', $weekStart)
+            ->whereDate('sold_at', '<=', $today);
+
+        $weeklyReturnsQuery = SalesReturn::query()
+            ->whereDate('returned_at', '>=', $weekStart)
+            ->whereDate('returned_at', '<=', $today);
+
+        if ($isStaff) {
+            $weeklySalesQuery->where('branch_id', $staffBranchId);
+            $weeklyReturnsQuery->where('branch_id', $staffBranchId);
+        }
+
+        $weeklySalesByDate = (clone $weeklySalesQuery)
+            ->selectRaw('DATE(sold_at) as report_date, COALESCE(SUM(total_fils), 0) as total_fils')
+            ->groupBy('report_date')
+            ->get()
+            ->keyBy('report_date');
+
+        $weeklyReturnsByDate = (clone $weeklyReturnsQuery)
+            ->selectRaw('DATE(returned_at) as report_date, COALESCE(SUM(refund_total_fils), 0) as total_fils')
+            ->groupBy('report_date')
+            ->get()
+            ->keyBy('report_date');
+
+        $weeklySalesTrend = collect(range(6, 0))
+            ->map(function (int $daysAgo) use ($weeklySalesByDate, $weeklyReturnsByDate) {
+                $date = now()->subDays($daysAgo)->toDateString();
+
+                return [
+                    'date' => $date,
+                    'sales_total_fils' => (int) ($weeklySalesByDate->get($date)->total_fils ?? 0),
+                    'refund_total_fils' => (int) ($weeklyReturnsByDate->get($date)->total_fils ?? 0),
+                ];
+            })
+            ->values();
+
+        $weeklyMaxSalesFils = max(1, $weeklySalesTrend->max('sales_total_fils'));
 
         $inventoryBalancesQuery = InventoryMovement::query()
             ->select(
@@ -166,6 +207,8 @@ class DashboardController extends Controller
         return view('dashboard.index', compact(
             'metrics',
             'salesByPaymentMethod',
+            'weeklySalesTrend',
+            'weeklyMaxSalesFils',
             'recentSales',
             'recentReturns',
             'recentPurchaseOrders',
