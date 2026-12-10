@@ -167,6 +167,7 @@ class SupplierController extends Controller
         $totalAmountFils = DB::table('purchase_order_items')
             ->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
             ->where('purchase_orders.supplier_id', $supplier->id)
+            ->where('purchase_orders.status', '!=', PurchaseOrder::STATUS_CANCELLED)
             ->sum(DB::raw('purchase_order_items.quantity_ordered * purchase_order_items.unit_cost_fils'));
 
         return view('suppliers.show', [

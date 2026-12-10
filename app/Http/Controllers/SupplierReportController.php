@@ -203,12 +203,16 @@ class SupplierReportController extends Controller
             ->map(function (Collection $supplierOrders) {
                 $firstOrder = $supplierOrders->first();
 
-                $totalAmountFils = $supplierOrders->sum(
-                    fn (PurchaseOrder $order) => $order->items->sum(
-                        fn ($item) => (int) $item->quantity_ordered
-                            * (int) $item->unit_cost_fils
+                $totalAmountFils = $supplierOrders
+                    ->reject(fn (PurchaseOrder $order) =>
+                        $order->status === PurchaseOrder::STATUS_CANCELLED
                     )
-                );
+                    ->sum(
+                        fn (PurchaseOrder $order) => $order->items->sum(
+                            fn ($item) => (int) $item->quantity_ordered
+                                * (int) $item->unit_cost_fils
+                        )
+                    );
 
                 return (object) [
                     'supplier' => $firstOrder->supplier,
