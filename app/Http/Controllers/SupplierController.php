@@ -15,9 +15,10 @@ class SupplierController extends Controller
 {
     public function index(Request $request): View
     {
-        $search = $this->validatedSearch($request);
+        $filters = $this->validatedFilters($request);
+        $search = $filters['search'];
 
-        $suppliers = $this->filteredSuppliers($search)
+        $suppliers = $this->filteredSuppliers($filters)
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
@@ -25,13 +26,14 @@ class SupplierController extends Controller
         return view('suppliers.index', [
             'suppliers' => $suppliers,
             'search' => $search,
+            'filters' => $filters,
         ]);
     }
 
     public function export(Request $request): StreamedResponse
     {
-        $search = $this->validatedSearch($request);
-        $suppliers = $this->filteredSuppliers($search)->orderBy('name')->lazy(300);
+        $filters = $this->validatedFilters($request);
+        $suppliers = $this->filteredSuppliers($filters)->orderBy('name')->lazy(300);
 
         return response()->streamDownload(function () use ($suppliers): void {
             $output = fopen('php://output', 'wb');
@@ -69,17 +71,23 @@ class SupplierController extends Controller
         ]);
     }
 
-    private function validatedSearch(Request $request): string
+    private function validatedFilters(Request $request): array
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:active,inactive'],
         ]);
 
-        return trim($validated['search'] ?? '');
+        return [
+            'search' => trim($validated['search'] ?? ''),
+            'status' => $validated['status'] ?? '',
+        ];
     }
 
-    private function filteredSuppliers(string $search): Builder
+    private function filteredSuppliers(array $filters): Builder
     {
+        $search = $filters['search'];
+
         return Supplier::query()
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->where(function (Builder $supplierQuery) use ($search) {
@@ -89,7 +97,11 @@ class SupplierController extends Controller
                         ->orWhere('phone', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%");
                 });
-            });
+            })
+            ->when(
+                $filters['status'] !== '',
+                fn (Builder $query) => $query->where('is_active', $filters['status'] === 'active')
+            );
     }
 
     private function safeCsvText(?string $value): string

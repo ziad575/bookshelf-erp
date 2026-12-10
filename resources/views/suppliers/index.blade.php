@@ -260,16 +260,21 @@
                     placeholder="ابحث بالاسم أو المسؤول أو الهاتف أو البريد"
                     aria-label="البحث عن مورد"
                 >
+                <select name="status" aria-label="تصفية حسب حالة المورد">
+                    <option value="">كل الحالات</option>
+                    <option value="active" @selected(($filters['status'] ?? '') === 'active')>نشط</option>
+                    <option value="inactive" @selected(($filters['status'] ?? '') === 'inactive')>متوقف</option>
+                </select>
                 <button class="button" type="submit">بحث</button>
-                <a class="button secondary" href="{{ route('suppliers.export', $search !== '' ? ['search' => $search] : []) }}">تنزيل CSV</a>
+                <a class="button secondary" href="{{ route('suppliers.export', array_filter($filters, fn ($value) => $value !== '' && $value !== null)) }}">تنزيل CSV</a>
 
-                @if ($search !== '')
+                @if ($search !== '' || ! empty($filters['status']))
                     <a class="button secondary" href="{{ route('suppliers.index') }}">مسح البحث</a>
                 @endif
             </form>
 
             @if ($suppliers->isEmpty())
-                <div class="empty">لا يوجد موردون يطابقون البحث.</div>
+                <div class="empty">لا يوجد موردون يطابقون الفلاتر المحددة.</div>
             @else
                 <div class="table-wrap">
                     <table>
