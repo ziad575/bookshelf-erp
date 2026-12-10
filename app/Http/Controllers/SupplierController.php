@@ -9,27 +9,15 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SupplierController extends Controller
 {
     public function index(Request $request): View
     {
-        $validated = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-        ]);
+        $search = $this->validatedSearch($request);
 
-        $search = trim($validated['search'] ?? '');
-
-        $suppliers = Supplier::query()
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($supplierQuery) use ($search) {
-                    $supplierQuery
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('contact_name', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
-            })
+        $suppliers = $this->filteredSuppliers($search)
             ->orderBy('name')
             ->paginate(10)
             ->withQueryString();
@@ -38,6 +26,81 @@ class SupplierController extends Controller
             'suppliers' => $suppliers,
             'search' => $search,
         ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $search = $this->validatedSearch($request);
+        $suppliers = $this->filteredSuppliers($search)->orderBy('name')->lazy(300);
+
+        return response()->streamDownload(function () use ($suppliers): void {
+            $output = fopen('php://output', 'wb');
+
+            if ($output === false) {
+                throw new \RuntimeException('تعذر إنشاء ملف التصدير.');
+            }
+
+            try {
+                fwrite($output, "\xEF\xBB\xBF");
+                fputcsv($output, [
+                    'المورد',
+                    'الشخص المسؤول',
+                    'الهاتف',
+                    'البريد الإلكتروني',
+                    'العنوان',
+                    'الحالة',
+                ], ',', '"', '');
+
+                foreach ($suppliers as $supplier) {
+                    fputcsv($output, [
+                        $this->safeCsvText($supplier->name),
+                        $this->safeCsvText($supplier->contact_name),
+                        $this->safeCsvText($supplier->phone),
+                        $this->safeCsvText($supplier->email),
+                        $this->safeCsvText($supplier->address),
+                        $supplier->is_active ? 'نشط' : 'متوقف',
+                    ], ',', '"', '');
+                }
+            } finally {
+                fclose($output);
+            }
+        }, 'suppliers-'.now()->format('Y-m-d').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function validatedSearch(Request $request): string
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        return trim($validated['search'] ?? '');
+    }
+
+    private function filteredSuppliers(string $search): Builder
+    {
+        return Supplier::query()
+            ->when($search !== '', function (Builder $query) use ($search) {
+                $query->where(function (Builder $supplierQuery) use ($search) {
+                    $supplierQuery
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('contact_name', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                });
+            });
+    }
+
+    private function safeCsvText(?string $value): string
+    {
+        $value ??= '';
+
+        if (preg_match('/^\s*[=+\-@]/u', $value) === 1 || preg_match('/^0\d+$/', $value) === 1) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     public function store(Request $request): RedirectResponse

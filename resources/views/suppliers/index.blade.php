@@ -261,6 +261,7 @@
                     aria-label="البحث عن مورد"
                 >
                 <button class="button" type="submit">بحث</button>
+                <a class="button secondary" href="{{ route('suppliers.export', $search !== '' ? ['search' => $search] : []) }}">تنزيل CSV</a>
 
                 @if ($search !== '')
                     <a class="button secondary" href="{{ route('suppliers.index') }}">مسح البحث</a>
