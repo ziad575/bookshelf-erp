@@ -363,23 +363,39 @@ class InventoryController extends Controller
             'minimum_quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
         ]);
 
-        $branch = Branch::query()
-            ->where('is_active', true)
-            ->findOrFail($validated['branch_id']);
+        $branch = DB::transaction(function () use ($validated): Branch {
+            $branch = Branch::query()
+                ->lockForUpdate()
+                ->findOrFail($validated['branch_id']);
 
-        $book = Book::query()
-            ->where('is_active', true)
-            ->findOrFail($validated['book_id']);
+            if (! $branch->is_active) {
+                throw ValidationException::withMessages([
+                    'branch_id' => 'هذا الفرع متوقف.',
+                ]);
+            }
 
-        ReorderLevel::updateOrCreate(
-            [
-                'branch_id' => $branch->id,
-                'book_id' => $book->id,
-            ],
-            [
-                'minimum_quantity' => $validated['minimum_quantity'],
-            ]
-        );
+            $book = Book::query()
+                ->lockForUpdate()
+                ->findOrFail($validated['book_id']);
+
+            if (! $book->is_active) {
+                throw ValidationException::withMessages([
+                    'book_id' => 'هذا الكتاب متوقف.',
+                ]);
+            }
+
+            ReorderLevel::updateOrCreate(
+                [
+                    'branch_id' => $branch->id,
+                    'book_id' => $book->id,
+                ],
+                [
+                    'minimum_quantity' => $validated['minimum_quantity'],
+                ]
+            );
+
+            return $branch;
+        });
 
         return redirect()
             ->route('inventory.index', ['branch_id' => $branch->id])
