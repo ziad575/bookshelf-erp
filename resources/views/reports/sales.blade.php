@@ -144,11 +144,26 @@
                 </select>
             </div>
 
+            <div>
+                <label for="payment_method">طريقة الدفع</label>
+                <select id="payment_method" name="payment_method">
+                    <option value="">كل الطرق</option>
+                    <option value="cash" @selected($selectedPayment === 'cash')>نقدًا</option>
+                    <option value="card" @selected($selectedPayment === 'card')>بطاقة</option>
+                    <option value="transfer" @selected($selectedPayment === 'transfer')>تحويل</option>
+                </select>
+            </div>
+
             <button class="button" type="submit">عرض التقرير</button>
 
         </form>
         <a class="button"
-   href="{{ route('reports.sales.export', request()->only(['from', 'to', 'branch_id'])) }}">
+   href="{{ route('reports.sales.export', array_filter([
+       'from' => $from,
+       'to' => $to,
+       'branch_id' => $selectedBranch,
+       'payment_method' => $selectedPayment,
+   ], fn ($value) => $value !== '' && $value !== null)) }}">
     تنزيل CSV
 </a>
     </section>

@@ -16,15 +16,18 @@ class SalesReportController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'payment_method' => ['nullable', 'in:cash,card,transfer'],
         ]);
 
         $from = $validated['from'] ?? now()->toDateString();
         $to = $validated['to'] ?? now()->toDateString();
+        $paymentMethod = $validated['payment_method'] ?? '';
 
         $salesQuery = Sale::query()
             ->where('status', 'completed')
             ->whereDate('sold_at', '>=', $from)
-            ->whereDate('sold_at', '<=', $to);
+            ->whereDate('sold_at', '<=', $to)
+            ->when($paymentMethod !== '', fn ($query) => $query->where('payment_method', $paymentMethod));
 
         if (!empty($validated['branch_id'])) {
             $salesQuery->where('branch_id', $validated['branch_id']);
@@ -39,6 +42,12 @@ class SalesReportController extends Controller
 
         if (!empty($validated['branch_id'])) {
             $returnsQuery->where('branch_id', $validated['branch_id']);
+        }
+
+        if ($paymentMethod !== '') {
+            $returnsQuery->whereIn('sale_id', Sale::query()
+                ->select('id')
+                ->where('payment_method', $paymentMethod));
         }
 
         $refundTotalFils = (clone $returnsQuery)->sum('refund_total_fils');
@@ -63,6 +72,7 @@ class SalesReportController extends Controller
             ->where('sales.status', 'completed')
             ->whereDate('sales.sold_at', '>=', $from)
             ->whereDate('sales.sold_at', '<=', $to)
+            ->when($paymentMethod !== '', fn ($query) => $query->where('sales.payment_method', $paymentMethod))
             ->when(
                 !empty($validated['branch_id']),
                 fn ($query) => $query->where('sales.branch_id', $validated['branch_id'])
@@ -88,6 +98,7 @@ class SalesReportController extends Controller
             ->whereDate('sales.sold_at', '<=', $to)
             ->whereDate('sales_returns.returned_at', '>=', $from)
             ->whereDate('sales_returns.returned_at', '<=', $to)
+            ->when($paymentMethod !== '', fn ($query) => $query->where('sales.payment_method', $paymentMethod))
             ->when(
                 !empty($validated['branch_id']),
                 fn ($query) => $query->where('sales_returns.branch_id', $validated['branch_id'])
@@ -111,12 +122,14 @@ class SalesReportController extends Controller
 
         $branches = Branch::orderBy('name')->get();
         $selectedBranch = $validated['branch_id'] ?? '';
+        $selectedPayment = $paymentMethod;
 
         return view('reports.sales', compact(
             'from',
             'to',
             'branches',
             'selectedBranch',
+            'selectedPayment',
             'summary',
             'sales',
             'topBooks'

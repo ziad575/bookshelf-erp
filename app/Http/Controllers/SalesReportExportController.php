@@ -15,17 +15,21 @@ class SalesReportExportController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'payment_method' => ['nullable', 'in:cash,card,transfer'],
         ]);
 
         $from = $filters['from'] ?? null;
         $to = $filters['to'] ?? null;
         $branchId = $filters['branch_id'] ?? null;
+        $paymentMethod = $filters['payment_method'] ?? null;
 
         $sales = Sale::query()
             ->with('branch')
+            ->where('status', 'completed')
             ->when($from, fn ($query) => $query->whereDate('sold_at', '>=', $from))
             ->when($to, fn ($query) => $query->whereDate('sold_at', '<=', $to))
             ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+            ->when($paymentMethod, fn ($query) => $query->where('payment_method', $paymentMethod))
             ->orderBy('sold_at')
             ->get();
 
@@ -34,6 +38,7 @@ class SalesReportExportController extends Controller
             ->when($from, fn ($query) => $query->whereDate('returned_at', '>=', $from))
             ->when($to, fn ($query) => $query->whereDate('returned_at', '<=', $to))
             ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+            ->when($paymentMethod, fn ($query) => $query->whereHas('sale', fn ($saleQuery) => $saleQuery->where('payment_method', $paymentMethod)))
             ->orderBy('returned_at')
             ->get();
 
