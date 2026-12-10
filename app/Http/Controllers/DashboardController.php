@@ -25,6 +25,7 @@ class DashboardController extends Controller
         }
 
         $today = now()->toDateString();
+        $nextWeek = now()->addDays(7)->toDateString();
 
         $todaySales = Sale::where('status', 'completed')
             ->whereDate('sold_at', $today);
@@ -117,6 +118,24 @@ class DashboardController extends Controller
             ? 0
             : (clone $overduePurchaseOrdersQuery)->count();
 
+        $upcomingPurchaseOrdersQuery = PurchaseOrder::query()
+            ->where('status', PurchaseOrder::STATUS_APPROVED)
+            ->whereNotNull('expected_at')
+            ->whereDate('expected_at', '>=', $today)
+            ->whereDate('expected_at', '<=', $nextWeek);
+
+        $upcomingPurchaseOrders = $isStaff
+            ? collect()
+            : (clone $upcomingPurchaseOrdersQuery)
+                ->with(['supplier', 'branch'])
+                ->orderBy('expected_at')
+                ->limit(5)
+                ->get();
+
+        $metrics['upcoming_purchase_orders'] = $isStaff
+            ? 0
+            : (clone $upcomingPurchaseOrdersQuery)->count();
+
         $recentSalesQuery = Sale::with('branch')->latest('sold_at');
 
         if ($isStaff) {
@@ -151,6 +170,7 @@ class DashboardController extends Controller
             'recentReturns',
             'recentPurchaseOrders',
             'overduePurchaseOrders',
+            'upcomingPurchaseOrders',
             'lowStockAlerts',
             'today'
         ));

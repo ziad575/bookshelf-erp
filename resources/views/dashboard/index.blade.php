@@ -246,6 +246,11 @@
         </div>
 
         <div class="metric">
+            <div class="metric-label">وصول مشتريات خلال 7 أيام</div>
+            <div class="metric-value">{{ number_format($metrics['upcoming_purchase_orders']) }}</div>
+        </div>
+
+        <div class="metric">
             <div class="metric-label">كتب عند حد إعادة الطلب أو أقل</div>
             <div class="metric-value">{{ number_format($metrics['low_stock_count']) }}</div>
         </div>
@@ -419,6 +424,43 @@
                         </thead>
                         <tbody>
                             @foreach ($overduePurchaseOrders as $purchaseOrder)
+                                <tr>
+                                    <td class="number">{{ $purchaseOrder->order_number }}</td>
+                                    <td>{{ $purchaseOrder->supplier->name }}</td>
+                                    <td>{{ $purchaseOrder->branch->name }}</td>
+                                    <td>{{ $purchaseOrder->expected_at->format('Y-m-d') }}</td>
+                                    <td>
+                                        <a href="{{ route('purchase-orders.receiving.show', $purchaseOrder->order_number) }}">
+                                            تسجيل الاستلام
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+
+        <section class="card">
+            <h2>أوامر شراء متوقع وصولها خلال 7 أيام</h2>
+
+            @if ($upcomingPurchaseOrders->isEmpty())
+                <p class="muted">لا توجد أوامر معتمدة متوقع وصولها خلال الأيام السبعة القادمة.</p>
+            @else
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>رقم الطلب</th>
+                                <th>المورد</th>
+                                <th>الفرع</th>
+                                <th>موعد الوصول</th>
+                                <th>الإجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($upcomingPurchaseOrders as $purchaseOrder)
                                 <tr>
                                     <td class="number">{{ $purchaseOrder->order_number }}</td>
                                     <td>{{ $purchaseOrder->supplier->name }}</td>
