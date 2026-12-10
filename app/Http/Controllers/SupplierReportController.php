@@ -111,6 +111,69 @@ class SupplierReportController extends Controller
         ]);
     }
 
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $filters = $this->validatedFilters($request);
+        $orders = $this->filteredOrders($filters)
+            ->with(['supplier', 'items'])
+            ->orderByDesc('ordered_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $supplierReports = $this->summarizeBySupplier($orders);
+        $safeText = static function ($value): string {
+            $text = (string) ($value ?? '');
+
+            if (preg_match('/^\s*[=+\-@]/u', $text) === 1
+                || preg_match('/^0\d+$/', $text) === 1) {
+                return "'".$text;
+            }
+
+            return $text;
+        };
+
+        return response()->streamDownload(function () use ($supplierReports, $safeText): void {
+            $output = fopen('php://output', 'wb');
+
+            if ($output === false) {
+                throw new \RuntimeException('تعذر إنشاء ملف التصدير.');
+            }
+
+            try {
+                fwrite($output, "\xEF\xBB\xBF");
+                fputcsv($output, [
+                    'المورد',
+                    'عدد الطلبات',
+                    'مسودة',
+                    'معتمد',
+                    'مستلم',
+                    'مغلق',
+                    'ملغى',
+                    'إجمالي المشتريات (د.أ)',
+                    'آخر طلب شراء',
+                ], ',', '"', '');
+
+                foreach ($supplierReports as $row) {
+                    fputcsv($output, [
+                        $safeText($row->supplier->name),
+                        $row->order_count,
+                        $row->draft_count,
+                        $row->approved_count,
+                        $row->received_count,
+                        $row->closed_count,
+                        $row->cancelled_count,
+                        number_format($row->total_amount_fils / 1000, 3, '.', ''),
+                        $row->last_order_at?->format('Y-m-d') ?? '',
+                    ], ',', '"', '');
+                }
+            } finally {
+                fclose($output);
+            }
+        }, 'suppliers-report-'.now()->format('Y-m-d').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
     private function validatedFilters(Request $request): array
     {
         $filters = Validator::make($request->query(), [
