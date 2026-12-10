@@ -125,9 +125,9 @@
     <section class="card">
         <form method="GET" action="{{ route('sales.index') }}" class="filter-form {{ $isAdmin ? 'admin' : 'staff' }}">
             <div class="filter-search">
-                <label for="search">ابحث برقم البيع</label>
+                <label for="search">ابحث برقم البيع أو الكتاب أو ISBN</label>
                 <input id="search" name="search" type="search" value="{{ $search }}"
-                       placeholder="مثال: SALE-20261209">
+                       placeholder="رقم الفاتورة أو اسم الكتاب أو ISBN">
             </div>
 
             @if ($isAdmin)

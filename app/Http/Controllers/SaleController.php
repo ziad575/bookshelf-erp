@@ -37,7 +37,19 @@ class SaleController extends Controller
         $search = trim($filters['search'] ?? '');
 
         $salesQuery
-            ->when($search !== '', fn ($query) => $query->where('sale_number', 'like', "%{$search}%"))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($searchQuery) use ($search) {
+                    $searchQuery
+                        ->where('sale_number', 'like', "%{$search}%")
+                        ->orWhereHas('items', function ($itemQuery) use ($search) {
+                            $itemQuery->whereHas('book', function ($bookQuery) use ($search) {
+                                $bookQuery
+                                    ->where('title', 'like', "%{$search}%")
+                                    ->orWhere('isbn', 'like', "%{$search}%");
+                            });
+                        });
+                });
+            })
             ->when(! empty($filters['from_date']), fn ($query) => $query->whereDate('sold_at', '>=', $filters['from_date']))
             ->when(! empty($filters['to_date']), fn ($query) => $query->whereDate('sold_at', '<=', $filters['to_date']));
 
