@@ -432,7 +432,7 @@
                     type="search"
                     name="search"
                     value="{{ $search }}"
-                    placeholder="ابحث برقم الطلب أو اسم المورد"
+                    placeholder="رقم الطلب أو المورد أو اسم الكتاب أو ISBN"
                     aria-label="البحث في أوامر الشراء"
                 >
 

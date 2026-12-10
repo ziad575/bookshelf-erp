@@ -110,6 +110,13 @@ class PurchaseOrderController extends Controller
                         ->where('order_number', 'like', "%{$search}%")
                         ->orWhereHas('supplier', function ($supplierQuery) use ($search) {
                             $supplierQuery->where('name', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('items', function ($itemQuery) use ($search) {
+                            $itemQuery->whereHas('book', function ($bookQuery) use ($search) {
+                                $bookQuery
+                                    ->where('title', 'like', "%{$search}%")
+                                    ->orWhere('isbn', 'like', "%{$search}%");
+                            });
                         });
                 });
             })
