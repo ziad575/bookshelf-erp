@@ -219,6 +219,12 @@
                 >
                     تنزيل Excel
                 </a>
+                <a
+                    class="button secondary"
+                    href="{{ route('reports.purchase-orders.export.csv', $exportFilters) }}"
+                >
+                    تنزيل CSV
+                </a>
             </div>
         </header>
 

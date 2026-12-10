@@ -238,6 +238,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/purchase-orders/export', [PurchaseOrderReportController::class, 'export'])
             ->name('reports.purchase-orders.export');
 
+        Route::get('/reports/purchase-orders/export/csv', [PurchaseOrderReportController::class, 'exportCsv'])
+            ->name('reports.purchase-orders.export.csv');
+
         Route::get('/reports/suppliers', [SupplierReportController::class, 'index'])
             ->name('reports.suppliers');
 

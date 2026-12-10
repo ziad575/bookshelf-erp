@@ -137,6 +137,81 @@ class PurchaseOrderReportController extends Controller
         ]);
     }
 
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $filters = $this->validatedFilters($request);
+        $orders = $this->filteredOrders($filters)
+            ->with(['supplier', 'branch', 'items'])
+            ->orderByDesc('ordered_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $statusLabels = [
+            'draft' => 'مسودة',
+            'approved' => 'معتمد',
+            'received' => 'مستلم',
+            'closed' => 'مغلق',
+            'cancelled' => 'ملغى',
+        ];
+
+        $safeText = static function ($value): string {
+            $text = (string) ($value ?? '');
+
+            if (preg_match('/^\s*[=+\-@]/u', $text) === 1
+                || preg_match('/^0\d+$/', $text) === 1) {
+                return "'".$text;
+            }
+
+            return $text;
+        };
+
+        return response()->streamDownload(function () use ($orders, $statusLabels, $safeText): void {
+            $output = fopen('php://output', 'wb');
+
+            if ($output === false) {
+                throw new \RuntimeException('تعذر إنشاء ملف التصدير.');
+            }
+
+            try {
+                fwrite($output, "\xEF\xBB\xBF");
+                fputcsv($output, [
+                    'رقم الطلب',
+                    'المورد',
+                    'الفرع',
+                    'تاريخ الطلب',
+                    'تاريخ الوصول المتوقع',
+                    'تاريخ الإلغاء',
+                    'الحالة',
+                    'عدد البنود',
+                    'الإجمالي (د.أ)',
+                ], ',', '"', '');
+
+                foreach ($orders as $order) {
+                    $totalFils = $order->items->sum(
+                        fn ($item) => (int) $item->quantity_ordered
+                            * (int) $item->unit_cost_fils
+                    );
+
+                    fputcsv($output, [
+                        $safeText($order->order_number),
+                        $safeText($order->supplier->name),
+                        $safeText($order->branch->name),
+                        $order->ordered_at?->format('Y-m-d') ?? '',
+                        $order->expected_at?->format('Y-m-d') ?? '',
+                        $order->cancelled_at?->format('Y-m-d H:i') ?? '',
+                        $safeText($statusLabels[$order->status] ?? $order->status),
+                        $order->items->count(),
+                        number_format($totalFils / 1000, 3, '.', ''),
+                    ], ',', '"', '');
+                }
+            } finally {
+                fclose($output);
+            }
+        }, 'purchase-orders-'.now()->format('Y-m-d').'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
     private function validatedFilters(Request $request): array
     {
         $validated = Validator::make($request->query(), [
